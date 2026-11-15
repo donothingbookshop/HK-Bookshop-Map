@@ -1752,6 +1752,7 @@
     let currentPlaceType = 'ALL';
     const PLACE_TAG = { reading_corner: '☕ 閱讀角', book_crossing: '📦 漂書點' };
     let currentShopTag = 'ALL';
+    let shopTagsExpanded = false;
     function shopTagChips(shop) {
       const t = shop.tags || [];
       return t.length ? `<p class="shop-tags flex flex-wrap gap-1 my-1">${t.map(x => `<span class="px-2 py-0.5 rounded-full bg-bookshop-soft text-bookshop border border-bookshop-line text-[11px]">#${escapeShop(x)}</span>`).join('')}</p>` : '';
@@ -1764,8 +1765,19 @@
       if (currentShopTag !== 'ALL' && !counts[currentShopTag]) tags.unshift(currentShopTag);
       box.classList.toggle('hidden', !tags.length);
       const btn = (v, label) => `<button type="button" data-tag="${escapeShop(v)}" class="px-2.5 py-1 rounded-full border border-line text-xs font-semibold hover:bg-bookshop-soft transition${currentShopTag === v ? ' filter-active' : ''}">${label}</button>`;
-      box.innerHTML = btn('ALL', '全部主題') + tags.map(t => btn(t, `#${escapeShop(t)} <span class="text-faint">${counts[t] || 0}</span>`)).join('');
-      box.querySelectorAll('button').forEach(b => b.onclick = () => { currentShopTag = b.dataset.tag; applyBookshopFilters(); });
+      const LIMIT = 8;
+      let shown = tags;
+      if (!shopTagsExpanded && tags.length > LIMIT) {
+        shown = tags.slice(0, LIMIT);
+        if (currentShopTag !== 'ALL' && !shown.includes(currentShopTag)) shown.push(currentShopTag);
+      }
+      const hiddenN = tags.length - shown.length;
+      const more = tags.length > LIMIT ? `<button type="button" data-more="1" class="px-2.5 py-1 rounded-full border border-dashed border-line text-xs font-semibold text-muted hover:bg-bookshop-soft transition">${shopTagsExpanded ? '收起 ▴' : `更多主題 ▾ (+${hiddenN})`}</button>` : '';
+      box.innerHTML = btn('ALL', '全部主題') + shown.map(t => btn(t, `#${escapeShop(t)} <span class="text-faint">${counts[t] || 0}</span>`)).join('') + more;
+      box.querySelectorAll('button').forEach(b => b.onclick = () => {
+        if (b.dataset.more) { shopTagsExpanded = !shopTagsExpanded; renderTagFilters(list); return; }
+        currentShopTag = b.dataset.tag; applyBookshopFilters();
+      });
     }
     function filterPlaceType(t) {
       currentPlaceType = t;
