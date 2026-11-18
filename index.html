@@ -136,6 +136,13 @@
       .memory-board { display: none !important; }
     }
     .memory-board { display: none; }
+    @media (max-width: 767px) {
+      .nav-wrap { position: relative; width: 100%; order: 3; }
+      .nav-wrap header nav, .nav-wrap nav { scrollbar-width: none; }
+      .nav-wrap nav::-webkit-scrollbar { display: none; }
+      .nav-wrap::after { content: '\203A'; position: absolute; right: 0; top: 0; bottom: 2px; width: 36px; display: flex; align-items: center; justify-content: flex-end; padding-right: 4px; font-size: 20px; font-weight: 700; pointer-events: none; background: linear-gradient(to right, transparent, var(--primary) 75%); color: var(--primary-contrast); opacity: .9; transition: opacity .2s; }
+      .nav-wrap.at-end::after { opacity: 0; }
+    }
     .bookshop-workspace[data-mode="memory"] .bookshop-map-panel { display: none !important; }
     .bookshop-workspace[data-mode="memory"] .memory-board { display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 40px; background: var(--paper, #f7f2e8); border-left: 1px solid var(--line); color: var(--muted-ink, #6b6257); font-size: 14px; line-height: 1.9; }
     .memory-board h3 { font-weight: 700; color: var(--ink, #2b2620); font-size: 18px; }
@@ -194,7 +201,7 @@
         <div><h1 class="text-lg font-bold">香港藝文生活指南</h1><p class="brand-subtitle">HK Culture Guide</p></div>
       </div>
 
-      <nav class="main-nav flex gap-1 text-xs sm:text-sm font-medium">
+      <div class="nav-wrap" id="nav-wrap"><nav class="main-nav flex gap-1 text-xs sm:text-sm font-medium">
         <button onclick="switchTab('map')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-map-location-dot"></i> 書店地圖</button>
         <button onclick="switchTab('directory')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-book-open"></i> 文化檔案</button>
         <button onclick="switchTab('shop')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-store"></i> 網上商店</button>
@@ -205,7 +212,7 @@
         <button onclick="switchTab('voices')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-microphone-lines"></i> 文化之聲</button>
          <button onclick="switchTab('passport')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-stamp"></i> 漫步手帳</button>
         <button onclick="switchTab('cards')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-bookmark"></i> 閱讀解憂籤</button>
-      </nav>
+      </nav></div>
 
       <div class="flex items-center gap-2">
         <div class="relative cursor-pointer bg-primary hover:bg-primary px-3 py-1.5 rounded-full transition flex items-center gap-2" onclick="goToCartCheckout()">
@@ -821,6 +828,7 @@
         <p>提交訂單不代表已完成購買。店主會先確認庫存，再聯絡你安排付款及交收；請暫時毋須付款。</p>
       </div>
 
+      <a id="order-wa-btn" href="#" target="_blank" rel="noopener" class="w-full mb-2 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5" style="background:var(--eco);color:var(--primary-contrast)"><i class="fa-brands fa-whatsapp text-base"></i> 一鍵 WhatsApp 店長確認</a>
       <button onclick="closePaymentModal()" class="w-full bg-primary hover:bg-primary text-primary-contrast py-2.5 rounded-xl text-xs font-bold transition">
         我知道了，關閉視窗
       </button>
@@ -2352,6 +2360,9 @@
           notifyNewOrder(data[0].id);
         }
 
+        const qtySum = cart.reduce((a, b) => a + Number(b.qty || 0), 0);
+        const waText = `你好店長，我剛在網站下了訂單 ${currentOrderId ? '#' + currentOrderId : ''}（共 ${qtySum} 件，HK$ ${Number(totalPrice).toFixed(2)}），想確認庫存與付款安排！`;
+        document.getElementById('order-wa-btn').href = 'https://wa.me/85294927525?text=' + encodeURIComponent(waText);
         showPaymentModal(payMethod, totalPrice);
 
         cart = [];
@@ -2585,14 +2596,19 @@ let rrbAll=[];
 function rrbEsc(t){return String(t??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
 async function rrbLoad(){const {data}=await _supabase.from('reading_room_books').select('*').eq('archived',false).order('sort_order',{ascending:true,nullsFirst:false}).order('id',{ascending:false});rrbAll=data||[];
  const w=document.getElementById('rrb-wrap');if(!rrbAll.length){w.style.display='none';return;}w.style.display='';
- const f=rrbAll.filter(b=>b.featured);document.getElementById('rrb-feat').innerHTML=(f.length?f:rrbAll.slice(0,6)).map(b=>`<div style="scroll-snap-align:start;min-width:160px;max-width:180px;flex:0 0 auto;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px">${b.cover_url?`<img src="${rrbEsc(b.cover_url)}" alt="${rrbEsc(b.title)}" loading="lazy" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px">`:`<div style="width:100%;aspect-ratio:3/4;border-radius:8px;background:var(--bookshop-soft);display:flex;align-items:center;justify-content:center;font-size:32px">📕</div>`}<div class="font-bold text-sm mt-2" style="color:var(--ink)">${rrbEsc(b.title)}</div><div class="text-xs" style="color:var(--muted-ink)">${rrbEsc(b.author||'')}</div>${b.note?`<div class="text-xs mt-1 italic" style="color:var(--muted-ink)">「${rrbEsc(b.note)}」</div>`:''}</div>`).join('');
+ const f=rrbAll.filter(b=>b.featured);document.getElementById('rrb-feat').innerHTML=(f.length?f:rrbAll.slice(0,6)).map(b=>`<div role="button" tabindex="0" onclick="rrbOpen(${b.id})" onkeydown="if(event.key==='Enter')rrbOpen(${b.id})" style="cursor:pointer;scroll-snap-align:start;min-width:160px;max-width:180px;flex:0 0 auto;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px">${b.cover_url?`<img src="${rrbEsc(b.cover_url)}" alt="${rrbEsc(b.title)}" loading="lazy" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px">`:`<div style="width:100%;aspect-ratio:3/4;border-radius:8px;background:var(--bookshop-soft);display:flex;align-items:center;justify-content:center;font-size:32px">📕</div>`}<div class="font-bold text-sm mt-2" style="color:var(--ink)">${rrbEsc(b.title)}</div><div class="text-xs" style="color:var(--muted-ink)">${rrbEsc(b.author||'')}</div>${b.note?`<div class="text-xs mt-1 italic" style="color:var(--muted-ink)">「${rrbEsc(b.note)}」</div>`:''}</div>`).join('');
  const cats=[...new Set(rrbAll.map(b=>b.category).filter(Boolean))];document.getElementById('rrb-c').innerHTML='<option value="">全部分類</option>'+cats.map(c=>`<option>${rrbEsc(c)}</option>`).join('');
  document.getElementById('rrb-cat-btn').textContent=`📖 睇完整藏書目錄（${rrbAll.length} 本）`;rrbRenderCat();}
+function rrbOpen(id){const b=rrbAll.find(x=>x.id===id);if(!b)return;let m=document.getElementById('rrb-modal');
+ if(!m){m=document.createElement('div');m.id='rrb-modal';m.className='fixed inset-0 z-50 flex items-center justify-center p-4';m.style.background='rgba(30,26,22,.6)';m.setAttribute('role','dialog');m.onclick=e=>{if(e.target===m)m.remove();};document.body.appendChild(m);}
+ m.innerHTML=`<div style="background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:520px;width:100%;max-height:88vh;overflow-y:auto;padding:20px;position:relative"><button aria-label="關閉" onclick="document.getElementById('rrb-modal').remove()" style="position:absolute;top:10px;right:12px;font-size:20px;color:var(--muted-ink)">✕</button><div class="flex gap-4 flex-col sm:flex-row">${b.cover_url?`<img src="${rrbEsc(b.cover_url)}" alt="${rrbEsc(b.title)}" style="width:150px;aspect-ratio:3/4;object-fit:cover;border-radius:10px;flex-shrink:0">`:`<div style="width:150px;aspect-ratio:3/4;border-radius:10px;background:var(--bookshop-soft);display:flex;align-items:center;justify-content:center;font-size:40px;flex-shrink:0">📕</div>`}<div><div class="text-xs" style="color:var(--bookshop)">${b.featured?'⭐ 今期在架精選':'📚 閱書室藏書'}</div><h3 class="font-bold text-lg mt-1" style="color:var(--ink)">${rrbEsc(b.title)}</h3>${b.author?`<div class="text-sm" style="color:var(--muted-ink)">${rrbEsc(b.author)}</div>`:''}<div class="text-xs mt-2" style="color:var(--faint)">${b.category?'分類：'+rrbEsc(b.category):''}${b.shelf?'<br>架位：'+rrbEsc(b.shelf):''}</div></div></div><div class="mt-4 pt-3" style="border-top:1px solid var(--line)"><div class="font-bold text-sm" style="color:var(--ink)">✍️ 店長手記</div><p class="text-sm mt-2 leading-7" style="color:var(--muted-ink);white-space:pre-line">${b.note?rrbEsc(b.note):'店長暫未寫低手記，歡迎到閱書室親手翻閱。'}</p></div><p class="text-xs mt-3" style="color:var(--faint)">僅供室內閱覽，不設外借。</p></div>`;}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('rrb-modal')?.remove();});
+document.addEventListener('DOMContentLoaded',()=>{const w=document.getElementById('nav-wrap'),n=w&&w.querySelector('nav');if(!n)return;const u=()=>w.classList.toggle('at-end',n.scrollLeft+n.clientWidth>=n.scrollWidth-4);n.addEventListener('scroll',u,{passive:true});addEventListener('resize',u);u();});
 function rrbToggleCat(){document.getElementById('rrb-cat').classList.toggle('hidden');}
 function rrbRenderCat(){const q=document.getElementById('rrb-q').value.toLowerCase(),c=document.getElementById('rrb-c').value,s=document.getElementById('rrb-s').value;
  let l=rrbAll.filter(b=>(!c||b.category===c)&&(!q||(b.title+' '+(b.author||'')).toLowerCase().includes(q)));
  if(s==='title')l.sort((a,b)=>a.title.localeCompare(b.title,'zh-Hant'));else if(s==='author')l.sort((a,b)=>(a.author||'').localeCompare(b.author||'','zh-Hant'));else if(s==='new')l.sort((a,b)=>b.created_at.localeCompare(a.created_at));
- document.getElementById('rrb-list').innerHTML=l.map(b=>`<div class="py-2 flex justify-between gap-3 text-sm" style="border-color:var(--line)"><div><span style="color:var(--ink);font-weight:600">${b.featured?'⭐ ':''}${rrbEsc(b.title)}</span> <span style="color:var(--muted-ink)">${rrbEsc(b.author||'')}</span>${b.note?`<div class="text-xs" style="color:var(--faint)">${rrbEsc(b.note)}</div>`:''}</div><div class="text-xs text-right shrink-0" style="color:var(--faint)">${rrbEsc(b.category||'')}${b.shelf?'<br>架位 '+rrbEsc(b.shelf):''}</div></div>`).join('')||'<div class="py-3 text-sm" style="color:var(--faint)">搵唔到相關書籍</div>';}
+ document.getElementById('rrb-list').innerHTML= l.map(b=>`<div role="button" tabindex="0" onclick="rrbOpen(${b.id})" onkeydown="if(event.key==='Enter')rrbOpen(${b.id})" class="py-2 flex justify-between gap-3 text-sm cursor-pointer" style="border-color:var(--line)"><div><span style="color:var(--ink);font-weight:600">${b.featured?'⭐ ':''}${rrbEsc(b.title)}</span> <span style="color:var(--muted-ink)">${rrbEsc(b.author||'')}</span>${b.note?`<div class="text-xs" style="color:var(--faint)">${rrbEsc(b.note)}</div>`:''}</div><div class="text-xs text-right shrink-0" style="color:var(--faint)">${rrbEsc(b.category||'')}${b.shelf?'<br>架位 '+rrbEsc(b.shelf):''}</div></div>`).join('')||'<div class="py-3 text-sm" style="color:var(--faint)">搵唔到相關書籍</div>';}
 async function rrPassLookup(e){e.preventDefault();const o=document.getElementById('rrq-out');o.textContent='查詢中…';
  const {data,error}=await _supabase.rpc('reading_room_pass_lookup',{_code:document.getElementById('rrq-code').value,_phone4:document.getElementById('rrq-p4').value});
  if(error){o.textContent='查詢失敗，請稍後再試';return;}const p=data&&data[0];if(!p){o.innerHTML='<span style="color:var(--faint)">搵唔到通行證，請檢查編號同電話後 4 位。</span>';return;}
