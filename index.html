@@ -1501,7 +1501,7 @@
       if (error) { document.getElementById('voice-list').innerHTML = '<p class="text-faint italic col-span-full">暫時未能載入，請稍後再試。</p>'; return; }
       allVoices = data || []; voicesLoaded = true; renderVoices();
     }
-    function voiceLink(url, icon, label) { return url ? `<a href="${zEsc(url)}" target="_blank" rel="noopener noreferrer" class="text-bookshop font-bold hover:underline"><i class="${icon} mr-1"></i>${label} ↗</a>` : ''; }
+    function voiceLink(url, icon, label) { return url ? `<a href="${zEsc(url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center bg-bookshop-soft text-bookshop font-bold px-2.5 py-1 rounded-full hover:underline"><i class="${icon} mr-1"></i>${label} ↗</a>` : ''; }
     function renderVoices() {
       document.getElementById('voice-filter').innerHTML = VOICE_KINDS.map(([k, l]) => `<button onclick="filterVoices('${k}')" class="${k === voiceKind ? 'bg-primary text-primary-contrast' : 'bg-surface border hover:bg-bookshop-soft'} px-3 py-1 rounded-full text-xs font-medium transition">${l}</button>`).join('');
       const label = Object.fromEntries(VOICE_KINDS);
@@ -1509,7 +1509,6 @@
       document.getElementById('voice-list').innerHTML = shown.length ? shown.map(v => {
         const tags = (v.tags || '').split(/[,，]/).map(t => t.trim()).filter(Boolean);
         return `<article class="bg-surface border border-line rounded-xl overflow-hidden flex flex-col">
-          ${v.image_url ? `<img src="${zEsc(v.image_url)}" alt="${zEsc(v.name)}" loading="lazy" class="w-full h-36 object-cover">` : ''}
           <div class="p-4 flex flex-col gap-2 flex-1">
             <div class="flex justify-between items-start gap-2">
               <div><h4 class="font-bold text-ink">${zEsc(v.name)}</h4>${v.host ? `<p class="text-xs text-faint">${zEsc(v.host)}</p>` : ''}</div>
@@ -1518,7 +1517,7 @@
             ${v.description ? `<p class="text-xs text-muted-ink leading-relaxed">${zEsc(v.description)}</p>` : ''}
             ${v.highlight ? `<p class="text-xs text-ink"><i class="fa-solid fa-star mr-1 text-bookshop"></i>推薦：${zEsc(v.highlight)}</p>` : ''}
             ${tags.length ? `<div class="flex flex-wrap gap-1">${tags.map(t => `<span class="border border-line text-muted-ink text-[11px] px-2 py-0.5 rounded-full">${zEsc(t)}</span>`).join('')}</div>` : ''}
-            <div class="mt-auto pt-3 border-t border-line flex flex-wrap gap-3 text-xs">
+            <div class="mt-auto pt-3 border-t border-line flex flex-wrap gap-2 text-xs">
               ${voiceLink(v.spotify_url,'fa-brands fa-spotify','Spotify')}${voiceLink(v.apple_url,'fa-solid fa-podcast','Apple')}${voiceLink(v.youtube_url,'fa-brands fa-youtube','YouTube')}${voiceLink(v.instagram_url,'fa-brands fa-instagram','Instagram')}${voiceLink(v.website_url,'fa-solid fa-globe','網站')}
             </div>
           </div></article>`;
