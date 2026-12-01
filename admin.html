@@ -300,9 +300,14 @@
               <label class="text-xs font-bold text-amber-900 whitespace-nowrap">🏬 售出門市／分店</label>
               <select id="m-sale-branch" onchange="applySaleBranch()" class="flex-grow border rounded px-2 py-1 bg-white text-sm"><option>觀塘店</option><option>西營盤店</option><option>荃灣店</option><option>網店</option></select>
             </div>
-            <select id="m-product-picker" onfocus="loadManualProductPicker()" onchange="pickManualProduct(this)" class="w-full border rounded-lg px-3 py-2 bg-white mb-2 text-slate-600 focus:ring-2 focus:ring-amber-800 focus:outline-none">
-              <option value="">📚 從已上架網店商品揀選，自動帶入名稱同價錢…</option>
-            </select>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+              <select id="m-product-picker" aria-label="快速帶入書籍" onfocus="loadManualProductPicker()" onchange="pickManualProduct(this)" class="w-full border rounded-lg px-3 py-2 bg-white text-slate-600 focus:ring-2 focus:ring-amber-800 focus:outline-none">
+                <option value="">📚 快速帶入書籍…</option>
+              </select>
+              <select id="m-merch-picker" aria-label="快速帶入文創" onfocus="loadManualProductPicker()" onchange="pickManualProduct(this)" class="w-full border rounded-lg px-3 py-2 bg-white text-slate-600 focus:ring-2 focus:ring-purple-800 focus:outline-none">
+                <option value="">🎨 快速帶入文創…</option>
+              </select>
+            </div>
             <div id="manual-items-container" class="space-y-2">
               <div class="manual-item-row flex gap-2 items-center">
                 <input type="text" placeholder="書籍 / 商品名稱 *" class="m-item-name flex-grow border rounded px-3 py-1.5" required>
@@ -413,6 +418,14 @@
                   <button type="button" onclick="addConsignItemRow({category:'書籍'})" class="bg-amber-900 text-white px-2.5 py-1 rounded text-[11px] font-semibold"><i class="fa-solid fa-book mr-1"></i>加書籍</button>
                   <button type="button" onclick="addConsignItemRow({category:'文創'})" class="bg-purple-800 text-white px-2.5 py-1 rounded text-[11px] font-semibold"><i class="fa-solid fa-palette mr-1"></i>加文創</button>
                 </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                <select id="c-book-picker" aria-label="寄售帶入書籍" onfocus="loadConsignPickers()" onchange="pickConsignProduct(this)" class="w-full border rounded-lg px-3 py-2 bg-white text-slate-600">
+                  <option value="">📚 快速帶入書籍…</option>
+                </select>
+                <select id="c-merch-picker" aria-label="寄售帶入文創" onfocus="loadConsignPickers()" onchange="pickConsignProduct(this)" class="w-full border rounded-lg px-3 py-2 bg-white text-slate-600">
+                  <option value="">🎨 快速帶入文創…</option>
+                </select>
               </div>
               <div id="consign-items-container" class="space-y-2"></div>
               <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
@@ -2057,7 +2070,7 @@ window.onload = async function () {
   fetchCards();
   fetchConsignments();
   fetchMarket();
-  loadManualProductPicker();
+  loadManualProductPicker(); loadConsignPickers();
   if (!document.querySelector('.consign-item-row')) addConsignItemRow({ category: '書籍' });
 
   document
@@ -2766,13 +2779,33 @@ window.onload = async function () {
       const { data, error } = await _supabase.from('shop_products').select('id,name,price,category,quantity,branch_stocks').order('name');
       if (error || !data) return;
       _mrProducts = data;
+      fillProductPickers(data, sel, document.getElementById('m-merch-picker'), true);
+    }
+    function isMerchProduct(p) { return p.product_type === '文創周邊'; }
+    function fillProductPickers(data, bookSel, merchSel, showStock) {
+      [bookSel, merchSel].forEach(s => s && s.querySelectorAll('option:not(:first-child)').forEach(o => o.remove()));
       data.forEach(p => {
         const opt = document.createElement('option');
         opt.value = p.id;
         const qty = Number(p.quantity) || 0;
-        opt.textContent = `${p.name} — HK$ ${Number(p.price) || 0}${qty <= 0 ? '（售罄）' : ''}`;
-        sel.appendChild(opt);
+        opt.textContent = `${p.name} — HK$ ${Number(p.price) || 0}${showStock && qty <= 0 ? '（售罄）' : ''}`;
+        (isMerchProduct(p) ? merchSel : bookSel)?.appendChild(opt);
       });
+    }
+    let _cpProducts = null;
+    async function loadConsignPickers() {
+      if (_cpProducts) return;
+      const { data, error } = await _supabase.from('shop_products').select('id,name,price,isbn,product_type').order('name');
+      if (error || !data) return;
+      _cpProducts = data;
+      fillProductPickers(data, document.getElementById('c-book-picker'), document.getElementById('c-merch-picker'), false);
+    }
+    function pickConsignProduct(sel) {
+      const id = Number(sel.value); sel.value = '';
+      const p = (_cpProducts || []).find(x => x.id === id); if (!p) return;
+      const blank = [...document.querySelectorAll('#consign-items-container .consign-item-row')].find(r => !r.querySelector('.c-item-name').value.trim());
+      if (blank) blank.remove();
+      addConsignItemRow({ category: isMerchProduct(p) ? '文創' : '書籍', name: p.name, isbn: p.isbn || '', price: Number(p.price) || 0, qty: 1 });
     }
 
     function pickManualProduct(sel) {
@@ -2867,7 +2900,7 @@ window.onload = async function () {
       if (error) { alert("建立收據失敗：" + error.message); return; }
       if (deduct) await adjustStockForOrder(orderRow, -1);
       _mrProducts = null;
-      document.getElementById('m-product-picker').querySelectorAll('option:not(:first-child)').forEach(o => o.remove());
+      ['m-product-picker','m-merch-picker'].forEach(id => document.getElementById(id).querySelectorAll('option:not(:first-child)').forEach(o => o.remove()));
       alert("手動收據建立成功！已同步至訂單記錄" + (deduct ? "，並已扣減所選分店庫存。" : "。"));
       document.getElementById('manual-receipt-form').reset();
       document.querySelectorAll('#manual-items-container .manual-item-row').forEach(r => { delete r.dataset.productId; delete r.dataset.branch; setRowBranchHints(r, 'm-item-branch', null); });
