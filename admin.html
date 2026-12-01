@@ -2776,12 +2776,12 @@ window.onload = async function () {
     async function loadManualProductPicker() {
       const sel = document.getElementById('m-product-picker');
       if (!sel || _mrProducts) return;
-      const { data, error } = await _supabase.from('shop_products').select('id,name,price,category,quantity,branch_stocks').order('name');
+      const { data, error } = await _supabase.from('shop_products').select('id,name,price,category,product_type,quantity,branch_stocks').order('name');
       if (error || !data) return;
       _mrProducts = data;
       fillProductPickers(data, sel, document.getElementById('m-merch-picker'), true);
     }
-    function isMerchProduct(p) { return p.product_type === '文創周邊'; }
+    function isMerchProduct(p) { return p.product_type === '文創周邊' || (!p.product_type && /明信片|卡片|布袋|Tote|貼紙|紙膠帶/.test(p.category || '')); }
     function fillProductPickers(data, bookSel, merchSel, showStock) {
       [bookSel, merchSel].forEach(s => s && s.querySelectorAll('option:not(:first-child)').forEach(o => o.remove()));
       data.forEach(p => {
