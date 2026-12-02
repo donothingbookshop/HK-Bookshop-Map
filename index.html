@@ -2632,5 +2632,8 @@ async function rrSubmit(e){e.preventDefault();const plan=document.getElementById
  document.getElementById('rr-form').classList.add('hidden');const d=document.getElementById('rr-done');d.classList.remove('hidden');
  d.innerHTML=`✅ 已收到你的${rrIsReq?'到訪申請':'預約'}（${date} ${rrPad(hour)}:00，${hours} 小時）。店長會盡快經 WhatsApp / 電郵確認。`+rrCalLinks(date,hour,hours);e.target.reset();rrLoad();}
 </script>
+<!-- Cloudflare Web Analytics -->
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"0c6083c39cf2474e83279f92db233a27"}'></script>
+<!-- End Cloudflare Web Analytics -->
 </body>
 </html>
