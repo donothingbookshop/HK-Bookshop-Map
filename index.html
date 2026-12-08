@@ -2051,6 +2051,7 @@
             <div class="p-4 flex-grow flex flex-col justify-between ${soldOut ? 'opacity-70' : ''}">
               <div>
                 <span class="text-[10px] bg-bookshop-soft text-bookshop px-2 py-0.5 rounded font-bold">${cleanCategory(p.category)}</span>
+                ${p.is_out_of_print && !isMerch(p) ? '<span class="text-[10px] bg-archive-soft text-archive px-2 py-0.5 rounded font-bold">已絕版</span>' : ''}
                 <h3 class="font-bold text-base text-ink mt-1 cursor-pointer hover:text-bookshop" onclick="openBookModal(${p.id})">${p.name}</h3>
                 ${isMerch(p) ? `<p class="text-xs text-muted-ink mt-0.5">創作者：${p.creator || '未提供'}${p.publish_region ? '・' + p.publish_region : ''}</p>` : `<p class="text-xs text-muted-ink mt-0.5">作者：${p.author || '未提供'}</p>`}
                 ${p.publisher && !isMerch(p) ? `<p class="text-xs text-muted-ink mt-0.5">出版社：${p.publisher}</p>` : ''}
@@ -2138,7 +2139,7 @@
         });
       })();
       document.getElementById('modal-category').innerText = cleanCategory(p.category);
-      document.getElementById('modal-stock-type').innerText = p.stock_type || '買斷';
+      document.getElementById('modal-stock-type').innerText = (p.stock_type || '買斷') + (p.is_out_of_print && !isMerch(p) ? ' · 已絕版' : '');
       document.getElementById('modal-title').innerText = p.name;
       document.querySelector('#modal-author span').innerText = p.author || '未提供';
       document.querySelector('#modal-translator span').innerText = p.translator || '未提供';

@@ -1003,6 +1003,7 @@
             </div>
             <div class="border rounded p-2 bg-slate-50 space-y-2">
               <label class="flex items-center gap-2 font-bold text-slate-700"><input type="checkbox" id="p-used" onchange="document.getElementById('p-used-box').classList.toggle('hidden',!this.checked)"> ✅ 二手書（上面價格當原價）</label>
+              <label class="flex items-center gap-2 font-bold text-slate-700"><input type="checkbox" id="p-out-of-print"> 已絕版</label>
               <div id="p-used-box" class="hidden grid grid-cols-2 gap-2">
                 <div><label class="block font-bold text-slate-700 mb-1">二手價 (HKD) *</label><input type="number" step="any" id="p-used-price" class="w-full border rounded px-3 py-2"></div>
                 <div><label class="block font-bold text-slate-700 mb-1">書況</label><input type="text" id="p-condition" class="w-full border rounded px-3 py-2" placeholder="例：九成新"></div>
@@ -3938,6 +3939,7 @@ longitude: longitude,
         weight: Number(document.getElementById('p-weight').value) || null,
         price: document.getElementById('p-used').checked ? Number(document.getElementById('p-used-price').value) : Number(document.getElementById('p-price').value),
         is_second_hand: document.getElementById('p-used').checked,
+        is_out_of_print: document.getElementById('p-out-of-print').checked,
         original_price: document.getElementById('p-used').checked ? Number(document.getElementById('p-price').value) : null,
         book_condition: document.getElementById('p-used').checked ? (document.getElementById('p-condition').value.trim() || null) : null,
         isbn: document.getElementById('p-isbn').value,
@@ -3954,13 +3956,15 @@ longitude: longitude,
         creator_website: document.getElementById('p-creator-web').value.trim() || null
       };
       Object.assign(payload, extraFields('p'));
-      if (payload.product_type === '文創周邊') { Object.assign(payload, { author: null, translator: null, publisher: null, isbn: null, weight: null, is_second_hand: false, original_price: null, book_condition: null }); payload.price = Number(document.getElementById('p-price').value); }
+      if (payload.product_type === '文創周邊') { Object.assign(payload, { author: null, translator: null, publisher: null, isbn: null, weight: null, is_second_hand: false, is_out_of_print: false, original_price: null, book_condition: null }); payload.price = Number(document.getElementById('p-price').value); }
       if (!imageUrl) imageUrl = document.getElementById('p-image-url').value || null;
       if (imageUrl) payload.image_url = imageUrl;
       payload.extra_images = payload.product_type === '文創周邊' ? extraImages.filter(Boolean) : [];
 
-      if (id) await _supabase.from('shop_products').update(payload).eq('id', id);
-      else await _supabase.from('shop_products').insert([payload]);
+      const { error } = id
+        ? await _supabase.from('shop_products').update(payload).eq('id', id)
+        : await _supabase.from('shop_products').insert([payload]);
+      if (error) { alert('商品儲存失敗：' + error.message); return; }
 
       resetProductForm();
       fetchProducts();
@@ -3979,6 +3983,7 @@ longitude: longitude,
       document.getElementById('p-weight').value = p.weight || '';
       document.getElementById('p-price').value = p.is_second_hand && p.original_price != null ? p.original_price : p.price;
       document.getElementById('p-used').checked = !!p.is_second_hand;
+      document.getElementById('p-out-of-print').checked = !!p.is_out_of_print;
       document.getElementById('p-used-price').value = p.is_second_hand ? p.price : '';
       document.getElementById('p-condition').value = p.book_condition || '';
       document.getElementById('p-used-box').classList.toggle('hidden', !p.is_second_hand);
@@ -4031,12 +4036,13 @@ longitude: longitude,
       ['p-author','p-translator','p-isbn','p-publisher','p-weight'].forEach(id => { const el = document.getElementById(id); if (el && el.parentElement) el.parentElement.classList.toggle('hidden', merch); });
       const u = document.getElementById('p-used'); if (u && u.parentElement && u.parentElement.parentElement) u.parentElement.parentElement.classList.toggle('hidden', merch);
       if (merch && u) { u.checked = false; document.getElementById('p-used-box').classList.add('hidden'); }
+      if (merch) document.getElementById('p-out-of-print').checked = false;
       document.getElementById('p-region-label').innerText = merch ? '創作者／出品地區' : '出版地區';
       document.getElementById('p-creator').required = merch;
     }
 
     function resetProductForm() { fillExtra('p', {});
-      setTimeout(() => { document.getElementById('p-used').checked = false; document.getElementById('p-used-box').classList.add('hidden'); setProductType('書籍', ''); }, 0);
+      setTimeout(() => { document.getElementById('p-used').checked = false; document.getElementById('p-out-of-print').checked = false; document.getElementById('p-used-box').classList.add('hidden'); setProductType('書籍', ''); }, 0);
       stopIsbnScan();
       clearIsbnCover();
       clearAiResult();
