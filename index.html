@@ -2037,7 +2037,9 @@
         const stocks = getStocks(p);
         const totalQty = Object.values(stocks).reduce((a, b) => a + Number(b || 0), 0);
         const inCart = cart.filter(x => x.id === p.id).reduce((a, b) => a + b.qty, 0);
-        const soldOut = totalQty <= 0;
+        const pre = p.is_preorder, preClosed = preorderClosed(p);
+        const soldOut = totalQty <= 0 || preClosed;
+        const outLabel = preClosed ? '預購已截止' : (pre ? '預購已額滿' : '已售罄');
         const allTaken = !soldOut && inCart >= totalQty;
         const used = p.is_second_hand;
 
@@ -2045,12 +2047,13 @@
           <div class="bg-surface rounded-xl shadow-sm border overflow-hidden flex flex-col justify-between hover:shadow-md transition">
             <div class="h-48 bg-paper flex items-center justify-center p-3 cursor-pointer relative" onclick="openBookModal(${p.id})">
               ${p.image_url ? `<img src="${p.image_url}" class="max-h-full object-contain" style="${soldOut ? 'filter:grayscale(1);opacity:.55' : ''}">` : `<i class="fa-solid fa-book text-4xl text-faint"></i>`}
-              ${soldOut ? `<div class="absolute inset-0 bg-paper/50 flex items-center justify-center"><span class="bg-ink text-primary-contrast text-xs font-bold px-3 py-1 rounded-full">已售罄</span></div>` : ''}
+              ${soldOut ? `<div class="absolute inset-0 bg-paper/50 flex items-center justify-center"><span class="bg-ink text-primary-contrast text-xs font-bold px-3 py-1 rounded-full">${outLabel}</span></div>` : ''}
               ${used ? `<span class="absolute top-2 right-2 bg-eco-soft text-eco border text-[10px] font-bold px-2 py-0.5 rounded-full">♻️ 二手${p.book_condition ? '・' + p.book_condition : ''}</span>` : ''}
             </div>
             <div class="p-4 flex-grow flex flex-col justify-between ${soldOut ? 'opacity-70' : ''}">
               <div>
                 <span class="text-[10px] bg-bookshop-soft text-bookshop px-2 py-0.5 rounded font-bold">${cleanCategory(p.category)}</span>
+                ${pre ? '<span class="text-[10px] bg-eco-soft text-eco px-2 py-0.5 rounded font-bold">⏳ 預購</span>' : ''}
                 ${p.is_out_of_print && !isMerch(p) ? '<span class="text-[10px] bg-archive-soft text-archive px-2 py-0.5 rounded font-bold">已絕版</span>' : ''}
                 <h3 class="font-bold text-base text-ink mt-1 cursor-pointer hover:text-bookshop" onclick="openBookModal(${p.id})">${p.name}</h3>
                 ${isMerch(p) ? `<p class="text-xs text-muted-ink mt-0.5">創作者：${p.creator || '未提供'}${p.publish_region ? '・' + p.publish_region : ''}</p>` : `<p class="text-xs text-muted-ink mt-0.5">作者：${p.author || '未提供'}</p>`}
@@ -2060,12 +2063,12 @@
                 <div>
                   ${used && p.original_price ? `<span class="text-xs text-faint line-through mr-1">HK$ ${p.original_price}</span>` : ''}
                   <span class="text-lg font-bold text-bookshop">HK$ ${p.price}</span>
-                  <span class="block text-[10px] ${soldOut ? 'text-danger font-bold' : 'text-faint'}">${soldOut ? '已售罄' : `現貨: ${totalQty} ${isMerch(p) ? '件' : '本'}`}</span>
+                  <span class="block text-[10px] ${soldOut ? 'text-danger font-bold' : 'text-faint'}">${soldOut ? outLabel : (pre ? `預購名額: ${totalQty}${p.preorder_deadline ? '・截止 ' + fmtPreDeadline(p.preorder_deadline) : ''}` : `現貨: ${totalQty} ${isMerch(p) ? '件' : '本'}`)}</span>
                 </div>
                 <div class="flex gap-1">
                   <button onclick="openBookModal(${p.id})" class="bg-surface hover:bg-muted text-ink px-2.5 py-1.5 rounded text-xs">詳情</button>
                   ${soldOut || allTaken
-                    ? `<button disabled class="bg-muted text-faint px-3 py-1.5 rounded text-xs cursor-not-allowed">${soldOut ? '已售罄' : '已加滿'}</button>`
+                    ? `<button disabled class="bg-muted text-faint px-3 py-1.5 rounded text-xs cursor-not-allowed">${soldOut ? outLabel : '已加滿'}</button>`
                     : `<button onclick="addToCart(${p.id})" class="bg-primary hover:bg-primary text-primary-contrast px-3 py-1.5 rounded text-xs flex items-center gap-1"><i class="fa-solid fa-cart-plus"></i></button>`}
                 </div>
               </div>
@@ -2181,25 +2184,27 @@
       }).join(' ');
 
       const totalQtyEl = document.getElementById('modal-total-qty');
-      const soldOut = totalQty <= 0;
+      const preClosed = preorderClosed(p);
+      const soldOut = totalQty <= 0 || preClosed;
+      const outLabel = preClosed ? '預購已截止' : (p.is_preorder ? '預購已額滿' : '已售罄');
       const branchLeft = modalSelectedBranch
         ? getBranchStock(p.id, modalSelectedBranch) - (cart.find(x => x.id === p.id && x.branch === modalSelectedBranch)?.qty || 0)
         : 0;
 
       totalQtyEl.className = `block text-[11px] font-semibold ${soldOut ? 'text-danger' : 'text-muted-ink'}`;
       totalQtyEl.innerText = soldOut
-        ? '已售罄'
-        : `${modalSelectedBranch}：可加 ${Math.max(branchLeft, 0)} 本（共 ${totalQty} 本）`;
+        ? outLabel
+        : (p.is_preorder ? `預購${p.preorder_deadline ? '截止 ' + fmtPreDeadline(p.preorder_deadline) : ''}${p.preorder_arrival ? '・預計 ' + p.preorder_arrival + ' 到貨' : ''}｜` : '') + `${modalSelectedBranch}：可加 ${Math.max(branchLeft, 0)} 本（共 ${totalQty} 本）`;
 
       const btn = document.getElementById('modal-add-btn');
       const disabled = soldOut || branchLeft <= 0;
       btn.disabled = disabled;
       btn.className = `${disabled ? 'bg-muted cursor-not-allowed' : 'bg-primary hover:bg-primary'} text-primary-contrast font-bold px-5 py-2.5 rounded-xl transition text-xs shadow flex items-center gap-2`;
       btn.innerHTML = soldOut
-        ? '<i class="fa-solid fa-ban"></i> 已售罄'
+        ? `<i class="fa-solid fa-ban"></i> ${outLabel}`
         : (branchLeft <= 0
             ? '<i class="fa-solid fa-ban"></i> 已達庫存上限'
-            : '<i class="fa-solid fa-cart-plus"></i> 加入購物車');
+            : (p.is_preorder ? '<i class="fa-solid fa-hourglass-half"></i> 立即預購' : '<i class="fa-solid fa-cart-plus"></i> 加入購物車'));
       btn.onclick = () => { if (!disabled) { addToCart(p.id, modalSelectedBranch); closeBookModal(); } };
 
       document.getElementById('book-modal').classList.remove('hidden');
@@ -2213,9 +2218,16 @@
     function closeBookModal() { document.getElementById('book-modal').classList.add('hidden'); }
 
     // --- 購物車與提交訂單 ---
+    function preorderClosed(p) {
+      return !!(p && p.is_preorder && p.preorder_deadline && new Date(p.preorder_deadline) <= new Date());
+    }
+    function fmtPreDeadline(v) {
+      return new Date(v).toLocaleString('zh-HK', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    }
     function addToCart(id, branch) {
       const p = allProducts.find(x => x.id === id);
       if (!p) return;
+      if (preorderClosed(p)) { alert('預購已截止'); return; }
 
       // 未指定分店時，自動揀現貨最多嘅分店
       if (!branch) {
