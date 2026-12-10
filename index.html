@@ -399,6 +399,26 @@
   </a>
 </div>
       
+      <style>
+        .stamp-banner{position:relative;margin:0 auto 1.5rem;padding:10px;background:radial-gradient(circle at 6px 6px,transparent 4px,var(--surface) 4.5px) -6px -6px/12px 12px;filter:drop-shadow(0 3px 6px color-mix(in oklab,var(--ink) 18%,transparent))}
+        .stamp-inner{position:relative;overflow:hidden;background:var(--paper);border:1px dashed var(--bookshop-line, var(--line));padding:16px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+        .stamp-value{position:absolute;top:8px;left:12px;font-size:10px;letter-spacing:.15em;font-weight:700;color:var(--bookshop)}
+        .stamp-postmark{position:absolute;top:6px;right:10px;width:72px;height:72px;border:2px solid var(--bookshop);border-radius:50%;opacity:.22;transform:rotate(-14deg);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:var(--bookshop);text-align:center;line-height:1.3;box-shadow:inset 0 0 0 4px var(--paper),inset 0 0 0 5px var(--bookshop);pointer-events:none}
+        .stamp-text{flex:1 1 260px;padding-top:12px}
+        .stamp-btn{position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;background:var(--bookshop);color:var(--primary-contrast);padding:8px 16px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+        .stamp-btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+      </style>
+      <aside class="stamp-banner" aria-label="店長的郵票小世界">
+        <div class="stamp-inner">
+          <span class="stamp-value">HK POST 📮</span>
+          <span class="stamp-postmark" aria-hidden="true">HONG KONG<br>AIR MAIL<br>★</span>
+          <div class="stamp-text">
+            <h3 class="text-base font-bold text-ink">✉️ 讀書之外：店長的郵票小世界</h3>
+            <p class="text-xs text-muted-ink mt-1 leading-relaxed">這裏是店長的個人郵票與明信片藏竇。挑選一些喜歡的舊物與同好分享，歡迎隨意逛逛。</p>
+          </div>
+          <a class="stamp-btn" href="https://preview--keepsake-postcard-albums.lovable.app/" target="_blank" rel="noopener">參觀紙上郵箋 ↗</a>
+        </div>
+      </aside>
       <div class="mb-6 bg-surface p-4 rounded-xl border shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <div class="flex items-center gap-2">
