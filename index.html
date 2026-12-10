@@ -836,11 +836,15 @@
   </div>
 
   <!-- 書籍 Modal -->
-  <div id="book-modal" class="fixed inset-0 bg-ink/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-surface rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-line flex flex-col relative">
-      <button onclick="closeBookModal()" class="absolute top-4 right-4 bg-surface hover:bg-muted text-muted-ink rounded-full w-8 h-8 flex items-center justify-center transition z-10">
-        <i class="fa-solid fa-xmark text-lg"></i>
-      </button>
+  <div id="book-modal" onclick="if(event.target===this)closeBookModal()" class="fixed inset-0 bg-ink/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
+    <div role="dialog" aria-modal="true" aria-labelledby="modal-title" class="bg-surface rounded-2xl max-w-2xl w-full max-h-[85dvh] overflow-y-auto shadow-2xl border border-line flex flex-col relative">
+      <div class="sticky top-0 z-20 flex justify-end items-center gap-2 px-3 py-2 bg-surface/95 border-b border-line rounded-t-2xl">
+        <span id="modal-share-msg" class="text-[11px] text-eco font-bold mr-auto hidden">✅ 已複製連結</span>
+        <button type="button" onclick="shareBookLink()" class="bg-paper hover:bg-muted text-ink border border-line rounded-full px-3 h-9 text-xs font-bold flex items-center gap-1.5 transition"><i class="fa-solid fa-link"></i> 分享連結</button>
+        <button type="button" onclick="closeBookModal()" aria-label="關閉" class="bg-ink text-primary-contrast rounded-full w-9 h-9 flex items-center justify-center transition shrink-0">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
 
       <div class="p-6 md:p-8 flex flex-col md:flex-row gap-6">
         <div class="w-full md:w-1/2 flex-shrink-0 bg-paper rounded-xl p-4 flex items-center justify-center border border-line">
@@ -890,6 +894,7 @@
               <i class="fa-solid fa-cart-plus"></i> 加入購物車
             </button>
           </div>
+          <button type="button" onclick="closeBookModal()" class="mt-3 w-full bg-surface hover:bg-muted text-muted-ink border border-line rounded-xl py-2 text-xs font-bold transition">關閉</button>
         </div>
       </div>
     </div>
@@ -2001,6 +2006,20 @@
       const { data } = await _supabase.from('shop_products').select('*').order('sort_order', { ascending: true, nullsFirst: false }).order('id', { ascending: false });
       allProducts = data || [];
       renderProducts(allProducts);
+      openBookFromHash();
+    }
+    function openBookFromHash() {
+      const m = location.hash.match(/^#book-(\d+)$/);
+      if (m && allProducts.some(x => x.id === Number(m[1]))) openBookModal(Number(m[1]));
+    }
+    window.addEventListener('hashchange', openBookFromHash);
+    let modalBookId = null;
+    async function shareBookLink() {
+      const p = allProducts.find(x => x.id === modalBookId); if (!p) return;
+      const url = location.href.split('#')[0] + '#book-' + p.id;
+      if (navigator.share) { try { await navigator.share({ title: p.name, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      try { await navigator.clipboard.writeText(url); } catch (e) { prompt('複製此連結：', url); return; }
+      const msg = document.getElementById('modal-share-msg'); msg.classList.remove('hidden'); setTimeout(() => msg.classList.add('hidden'), 2000);
     }
 
     let shopPage = 1; const SHOP_PER_PAGE = 30;
@@ -2213,6 +2232,8 @@
             : (p.is_preorder ? '<i class="fa-solid fa-hourglass-half"></i> 立即預購' : '<i class="fa-solid fa-cart-plus"></i> 加入購物車'));
       btn.onclick = () => { if (!disabled) { addToCart(p.id, modalSelectedBranch); closeBookModal(); } };
 
+      modalBookId = p.id;
+      if (location.hash !== '#book-' + p.id) history.replaceState(null, '', '#book-' + p.id);
       document.getElementById('book-modal').classList.remove('hidden');
     }
 
@@ -2221,7 +2242,7 @@
       openBookModal(id);
     }
 
-    function closeBookModal() { document.getElementById('book-modal').classList.add('hidden'); }
+    function closeBookModal() { document.getElementById('book-modal').classList.add('hidden'); modalBookId = null; if (/^#book-\d+$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
 
     // --- 購物車與提交訂單 ---
     function preorderClosed(p) {
