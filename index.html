@@ -1113,6 +1113,7 @@
     function getBranchStock(id, branch) {
       const p = allProducts.find(x => x.id === id);
       if (!p) return 0;
+      if (p.is_preorder) return preorderClosed(p) ? 0 : Infinity;
       return Number(getStocks(p)[branch] || 0);
     }
 
@@ -2038,9 +2039,9 @@
         const totalQty = Object.values(stocks).reduce((a, b) => a + Number(b || 0), 0);
         const inCart = cart.filter(x => x.id === p.id).reduce((a, b) => a + b.qty, 0);
         const pre = p.is_preorder, preClosed = preorderClosed(p);
-        const soldOut = totalQty <= 0 || preClosed;
-        const outLabel = preClosed ? '預購已截止' : (pre ? '預購已額滿' : '已售罄');
-        const allTaken = !soldOut && inCart >= totalQty;
+        const soldOut = preClosed || (!p.is_preorder && totalQty <= 0);
+        const outLabel = preClosed ? '預購已截止' : '已售罄';
+        const allTaken = !pre && !soldOut && inCart >= totalQty;
         const used = p.is_second_hand;
 
         return `
@@ -2063,7 +2064,7 @@
                 <div>
                   ${used && p.original_price ? `<span class="text-xs text-faint line-through mr-1">HK$ ${p.original_price}</span>` : ''}
                   <span class="text-lg font-bold text-bookshop">HK$ ${p.price}</span>
-                  <span class="block text-[10px] ${soldOut ? 'text-danger font-bold' : 'text-faint'}">${soldOut ? outLabel : (pre ? `預購名額: ${totalQty}${p.preorder_deadline ? '・截止 ' + fmtPreDeadline(p.preorder_deadline) : ''}` : `現貨: ${totalQty} ${isMerch(p) ? '件' : '本'}`)}</span>
+                  <span class="block text-[10px] ${soldOut ? 'text-danger font-bold' : 'text-faint'}">${soldOut ? outLabel : (pre ? `無上限預購${p.preorder_deadline ? '・截止 ' + fmtPreDeadline(p.preorder_deadline) : ''}` : `現貨: ${totalQty} ${isMerch(p) ? '件' : '本'}`)}</span>
                 </div>
                 <div class="flex gap-1">
                   <button onclick="openBookModal(${p.id})" class="bg-surface hover:bg-muted text-ink px-2.5 py-1.5 rounded text-xs">詳情</button>
@@ -2171,9 +2172,12 @@
       modalSelectedBranch =
         available.find(([b]) => b === modalSelectedBranch)?.[0] ||
         (available.sort((a, b) => b[1] - a[1])[0]?.[0] || null);
+      if (p.is_preorder) modalSelectedBranch = '網店';
 
       const branchContainer = document.getElementById('modal-branches');
-      branchContainer.innerHTML = branchEntries.map(([b, q]) => {
+      branchContainer.parentElement.classList.toggle('hidden', !!p.is_preorder);
+      branchContainer.classList.toggle('hidden', !!p.is_preorder);
+      branchContainer.innerHTML = p.is_preorder ? '' : branchEntries.map(([b, q]) => {
         const inCart = cart.find(x => x.id === p.id && x.branch === b)?.qty || 0;
         const left = q - inCart;
         if (q <= 0) {
@@ -2185,8 +2189,8 @@
 
       const totalQtyEl = document.getElementById('modal-total-qty');
       const preClosed = preorderClosed(p);
-      const soldOut = totalQty <= 0 || preClosed;
-      const outLabel = preClosed ? '預購已截止' : (p.is_preorder ? '預購已額滿' : '已售罄');
+      const soldOut = preClosed || (!p.is_preorder && totalQty <= 0);
+      const outLabel = preClosed ? '預購已截止' : '已售罄';
       const branchLeft = modalSelectedBranch
         ? getBranchStock(p.id, modalSelectedBranch) - (cart.find(x => x.id === p.id && x.branch === modalSelectedBranch)?.qty || 0)
         : 0;
@@ -2194,15 +2198,17 @@
       totalQtyEl.className = `block text-[11px] font-semibold ${soldOut ? 'text-danger' : 'text-muted-ink'}`;
       totalQtyEl.innerText = soldOut
         ? outLabel
-        : (p.is_preorder ? `預購${p.preorder_deadline ? '截止 ' + fmtPreDeadline(p.preorder_deadline) : ''}${p.preorder_arrival ? '・預計 ' + p.preorder_arrival + ' 到貨' : ''}｜` : '') + `${modalSelectedBranch}：可加 ${Math.max(branchLeft, 0)} 本（共 ${totalQty} 本）`;
+        : p.is_preorder
+          ? `無上限預購${p.preorder_deadline ? '・截止 ' + fmtPreDeadline(p.preorder_deadline) : ''}${p.preorder_arrival ? '・預計 ' + p.preorder_arrival + ' 到貨' : ''}`
+          : `${modalSelectedBranch}：可加 ${Math.max(branchLeft, 0)} 本（共 ${totalQty} 本）`;
 
       const btn = document.getElementById('modal-add-btn');
-      const disabled = soldOut || branchLeft <= 0;
+      const disabled = soldOut || (!p.is_preorder && branchLeft <= 0);
       btn.disabled = disabled;
       btn.className = `${disabled ? 'bg-muted cursor-not-allowed' : 'bg-primary hover:bg-primary'} text-primary-contrast font-bold px-5 py-2.5 rounded-xl transition text-xs shadow flex items-center gap-2`;
       btn.innerHTML = soldOut
         ? `<i class="fa-solid fa-ban"></i> ${outLabel}`
-        : (branchLeft <= 0
+        : (!p.is_preorder && branchLeft <= 0
             ? '<i class="fa-solid fa-ban"></i> 已達庫存上限'
             : (p.is_preorder ? '<i class="fa-solid fa-hourglass-half"></i> 立即預購' : '<i class="fa-solid fa-cart-plus"></i> 加入購物車'));
       btn.onclick = () => { if (!disabled) { addToCart(p.id, modalSelectedBranch); closeBookModal(); } };
@@ -2229,6 +2235,8 @@
       if (!p) return;
       if (preorderClosed(p)) { alert('預購已截止'); return; }
 
+      if (p.is_preorder) branch = '網店';
+
       // 未指定分店時，自動揀現貨最多嘅分店
       if (!branch) {
         const stocks = getStocks(p);
@@ -2250,7 +2258,7 @@
         }
         item.qty += 1;
       } else {
-        cart.push({ id: p.id, name: p.is_second_hand ? `${p.name}（二手${p.book_condition ? '・' + p.book_condition : ''}）` : p.name, price: p.price, qty: 1, branch });
+        cart.push({ id: p.id, name: p.is_second_hand ? `${p.name}（二手${p.book_condition ? '・' + p.book_condition : ''}）` : p.name, price: p.price, qty: 1, branch, is_preorder: !!p.is_preorder });
       }
 
       updateCartUI();
@@ -2278,13 +2286,14 @@
 
       itemsContainer.innerHTML = cart.map((item, i) => {
         const limit = getBranchStock(item.id, item.branch);
+        const closed = preorderClosed(allProducts.find(p => p.id === item.id));
         const atMax = item.qty >= limit;
         return `
         <div class="flex justify-between items-center border-b pb-2">
           <div>
             <p class="font-bold text-xs text-ink">${item.name}</p>
             <p class="text-[11px] text-muted-ink">${item.branch} · HK$ ${item.price} x ${item.qty}</p>
-            ${atMax ? `<p class="text-[10px] font-bold text-danger">已達庫存上限（${limit} 本）</p>` : ''}
+            ${closed ? '<p class="text-[10px] font-bold text-danger">預購已截止，請移除此項目</p>' : atMax ? `<p class="text-[10px] font-bold text-danger">已達庫存上限（${limit} 本）</p>` : ''}
           </div>
           <div class="flex items-center space-x-1">
             <button onclick="changeQty(${i}, -1)" class="w-5 h-5 bg-muted rounded flex items-center justify-center text-xs font-bold">-</button>
@@ -2300,6 +2309,7 @@
       if (!item) return;
 
       if (delta > 0) {
+        if (preorderClosed(allProducts.find(p => p.id === item.id))) { alert('預購已截止'); return; }
         const limit = getBranchStock(item.id, item.branch);
         if (item.qty + delta > limit) {
           alert(`「${item.name}」${item.branch} 只剩 ${limit} 本，已達庫存上限。`);
@@ -2341,6 +2351,9 @@
 
       if (!name || !phone) return alert("請填寫訂購人姓名與電話！");
 
+      const expired = cart.find(item => preorderClosed(allProducts.find(p => p.id === item.id)));
+      if (expired) return alert(`「${expired.name}」預購已截止，請先從購物車移除。`);
+
       const totalPrice = cart.reduce((a, b) => a + (b.price * b.qty), 0);
 
       const cleanItems = cart.map(item => ({
@@ -2348,7 +2361,8 @@
         name: item.name,
         price: Number(item.price),
         qty: Number(item.qty),
-        branch: item.branch || '網店'
+        branch: item.branch || '網店',
+        is_preorder: !!allProducts.find(p => p.id === item.id)?.is_preorder
       }));
 
       try {

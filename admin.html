@@ -1004,7 +1004,7 @@
             <div class="border rounded p-2 bg-slate-50 space-y-2">
               <label class="flex items-center gap-2 font-bold text-slate-700"><input type="checkbox" id="p-used" onchange="document.getElementById('p-used-box').classList.toggle('hidden',!this.checked)"> ✅ 二手書（上面價格當原價）</label>
               <label class="flex items-center gap-2 font-bold text-slate-700"><input type="checkbox" id="p-out-of-print"> 已絕版</label>
-              <label class="flex items-center gap-2 font-bold text-slate-700"><input type="checkbox" id="p-preorder" onchange="document.getElementById('p-preorder-box').classList.toggle('hidden',!this.checked)"> ⏳ 預購商品（庫存數量即預購名額）</label>
+              <label class="flex items-center gap-2 font-bold text-slate-700"><input type="checkbox" id="p-preorder" onchange="togglePreorderFields()"> ⏳ 無上限預購商品</label>
               <div id="p-preorder-box" class="hidden grid grid-cols-2 gap-2">
                 <div><label class="block font-bold text-slate-700 mb-1">預購截止時間</label><input type="datetime-local" id="p-preorder-deadline" class="w-full border rounded px-3 py-2"></div>
                 <div><label class="block font-bold text-slate-700 mb-1">預計到貨</label><input type="text" id="p-preorder-arrival" class="w-full border rounded px-3 py-2" placeholder="例：2027年1月中旬"></div>
@@ -1070,7 +1070,7 @@
               </div>
             </div>
 
-            <div class="bg-slate-50 p-3 rounded-lg border">
+            <div id="p-branch-stock-box" class="bg-slate-50 p-3 rounded-lg border">
               <label class="block font-bold text-slate-700 mb-1.5">分店庫存設定：</label>
               <div class="grid grid-cols-2 gap-2">
                 <div>
@@ -2228,7 +2228,7 @@ window.onload = async function () {
 
     // sign = -1 扣減庫存；sign = +1 回補庫存
     async function adjustStockForOrder(order, sign) {
-      const items = parseItems(order).filter(i => i && i.id);
+      const items = parseItems(order).filter(i => i && i.id && !i.is_preorder);
       if (items.length === 0) return;
       const ids = [...new Set(items.map(i => i.id))];
       const { data: products, error } = await _supabase.from('shop_products').select('*').in('id', ids);
@@ -2934,6 +2934,7 @@ window.onload = async function () {
       const row = document.createElement('div');
       row.className = 'eo-row flex gap-2 items-center';
       if (i.id) { row.dataset.productId = i.id; row.dataset.branch = i.branch || '網店'; }
+      row.dataset.isPreorder = String(!!i.is_preorder);
       row.innerHTML = `
         <input type="text" class="eo-name flex-grow min-w-0 border rounded px-2 py-1.5" placeholder="名稱">
         <input type="number" class="eo-price w-20 border rounded px-2 py-1.5" oninput="calcEditOrder()">
@@ -2977,6 +2978,7 @@ window.onload = async function () {
         const it = { name: r.querySelector('.eo-name').value.trim(), price: Number(r.querySelector('.eo-price').value) || 0, qty: Number(r.querySelector('.eo-qty').value) || 0 };
         it.branch = r.querySelector('.eo-branch')?.value || '網店';
         if (r.dataset.productId) it.id = Number(r.dataset.productId);
+        it.is_preorder = r.dataset.isPreorder === 'true';
         return it;
       }).filter(i => i.name);
       if (!items.length) { alert('最少要有一個項目'); return; }
@@ -3993,7 +3995,7 @@ longitude: longitude,
       document.getElementById('p-used').checked = !!p.is_second_hand;
       document.getElementById('p-out-of-print').checked = !!p.is_out_of_print;
       document.getElementById('p-preorder').checked = !!p.is_preorder;
-      document.getElementById('p-preorder-box').classList.toggle('hidden', !p.is_preorder);
+      togglePreorderFields();
       document.getElementById('p-preorder-deadline').value = p.preorder_deadline ? (() => { const d = new Date(p.preorder_deadline); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); })() : '';
       document.getElementById('p-preorder-arrival').value = p.preorder_arrival || '';
       document.getElementById('p-used-price').value = p.is_second_hand ? p.price : '';
@@ -4053,8 +4055,14 @@ longitude: longitude,
       document.getElementById('p-creator').required = merch;
     }
 
+    function togglePreorderFields() {
+      const pre = document.getElementById('p-preorder').checked;
+      document.getElementById('p-preorder-box').classList.toggle('hidden', !pre);
+      document.getElementById('p-branch-stock-box').classList.toggle('hidden', pre);
+    }
+
     function resetProductForm() { fillExtra('p', {});
-      setTimeout(() => { document.getElementById('p-used').checked = false; document.getElementById('p-out-of-print').checked = false; document.getElementById('p-preorder').checked = false; document.getElementById('p-preorder-box').classList.add('hidden'); document.getElementById('p-used-box').classList.add('hidden'); setProductType('書籍', ''); }, 0);
+      setTimeout(() => { document.getElementById('p-used').checked = false; document.getElementById('p-out-of-print').checked = false; document.getElementById('p-preorder').checked = false; togglePreorderFields(); document.getElementById('p-used-box').classList.add('hidden'); setProductType('書籍', ''); }, 0);
       stopIsbnScan();
       clearIsbnCover();
       clearAiResult();
