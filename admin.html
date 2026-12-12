@@ -143,6 +143,7 @@
         <button onclick="switchAdminTab('products', event)" class="admin-nav-btn bg-white hover:bg-slate-50 border text-slate-700 p-3 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-2">
           <i class="fa-solid fa-book"></i> 網店商品
         </button>
+        <button onclick="switchAdminTab('ebooks', event)" class="admin-nav-btn bg-white hover:bg-slate-50 border text-slate-700 p-3 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-2">📱 3ook 電子書推薦</button>
         <button onclick="switchAdminTab('eco', event)" class="admin-nav-btn bg-white hover:bg-slate-50 border text-slate-700 p-3 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-2">
           <i class="fa-solid fa-leaf"></i> 農業/環保
         </button>
@@ -938,6 +939,26 @@
       </div>
     </section>
 
+    <section id="sec-ebooks" class="admin-section">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-white p-6 rounded-2xl shadow-sm border">
+          <h2 id="eb-form-title" class="text-lg font-bold mb-4">新增電子書推薦</h2>
+          <p class="text-xs mb-4">只會出現在電子書架，不會加入網店購物車。貼上自己的3ook書籍分享連結；一般書籍網址會補上本店推廣碼，分成仍以3ook紀錄為準。</p>
+          <form id="ebook-form" onsubmit="saveEbook(event)" class="space-y-3 text-sm">
+            <input type="hidden" id="eb-id">
+            <label class="block">書名<input id="eb-title" required maxlength="500" class="w-full border rounded px-3 py-2"></label>
+            <label class="block">作者<input id="eb-author" maxlength="1000" class="w-full border rounded px-3 py-2"></label>
+            <label class="block">3ook 書籍連結<input type="url" id="eb-url" required class="w-full border rounded px-3 py-2"></label>
+            <label class="block">封面圖片連結（選填）<input type="url" id="eb-cover" class="w-full border rounded px-3 py-2"></label>
+            <label class="block">排序（數字細排先）<input type="number" step="1" id="eb-sort" value="0" class="w-full border rounded px-3 py-2"></label>
+            <label class="block"><input type="checkbox" id="eb-active" checked> 上架顯示</label>
+            <div class="flex gap-2"><button id="eb-save" type="submit" class="bg-amber-900 text-white rounded px-3 py-2">儲存電子書</button><button type="button" onclick="resetEbookForm()" class="border rounded px-3 py-2">取消編輯</button></div>
+            <p id="eb-message" role="status" class="text-xs"></p>
+          </form>
+        </div>
+        <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border"><h2 class="text-lg font-bold mb-4">電子書推薦清單</h2><div id="admin-ebook-list" class="space-y-3"></div></div>
+      </div>
+    </section>
     <!-- 7. 網店商品管理 -->
     <section id="sec-products" class="admin-section">
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1830,7 +1851,7 @@ async function createAdminAccount(ev) {
 const ADMIN_TABS = [
   ['orders','訂單管理'],['stats','銷售統計'],['manual-receipt','手動新增收據'],['consignments','寄售管理'],
   ['payment-settings','收款設定／聯絡訊息'],['bookshops','實體書店'],['authors','本地作者'],['publishers','本地出版社'],
-  ['products','網店商品'],['eco','農業/環保'],['theatre','劇團'],['zine','小誌 Zine'],['voices','文化之聲'],['trails','散步路線'],['cards','閱讀解憂籤'],['market','市集'],['reading-room','閱書室']
+  ['products','網店商品'],['ebooks','3ook 電子書推薦'],['eco','農業/環保'],['theatre','劇團'],['zine','小誌 Zine'],['voices','文化之聲'],['trails','散步路線'],['cards','閱讀解憂籤'],['market','市集'],['reading-room','閱書室']
 ];
 window.MY_PERMS = null;
 function permOf(tab) { const p = window.MY_PERMS; if (!p || !Object.keys(p).length) return 'edit'; return p[tab] || 'none'; }
@@ -1852,6 +1873,7 @@ function applyMyPermissions(perms) {
   document.querySelectorAll('.admin-section').forEach(el => el.classList.remove('active'));
   if (first) {
     document.getElementById('sec-' + first).classList.add('active');
+    if (first === 'ebooks') fetchEbooks();
     document.querySelectorAll('.admin-nav-btn').forEach(b => {
       if ((b.getAttribute('onclick') || '').startsWith(`switchAdminTab('${first}'`)) b.className = b.className.replace('bg-white hover:bg-slate-50 border text-slate-700','bg-amber-900 text-white');
       else if ((b.getAttribute('onclick') || '').startsWith("switchAdminTab('orders'")) b.className = b.className.replace('bg-amber-900 text-white','bg-white hover:bg-slate-50 border text-slate-700');
@@ -2111,6 +2133,7 @@ window.onload = async function () {
     setTimeout(initAdminBookshopMap, 100);
   }
   if (secId === 'reading-room') rraInit();
+  if (secId === 'ebooks') fetchEbooks();
 }
 
 
@@ -4639,5 +4662,7 @@ async function rraDelPass(id){if(!confirm('確定刪除通行證？'))return;awa
     };
   })();
 </script>
+<script src="ebook-recommendations.js"></script>
+<script src="ebook-admin.js"></script>
 </body>
 </html>
