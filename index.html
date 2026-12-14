@@ -21,6 +21,13 @@
   <!-- Supabase JS Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./reading-card-share.js"></script>
+  <script src="./passport-poster.js"></script>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#4a3a2c">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="藝文指南">
+  <script>try{var t=localStorage.getItem('hkculture_theme');if(t==='sepia'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 
   <!-- 🗺️ Leaflet.js 地圖套件 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -54,6 +61,13 @@
       --danger: oklch(0.47 0.12 25); --danger-light: oklch(0.76 0.05 25); --danger-soft: oklch(0.94 0.02 25); --danger-line: oklch(0.83 0.04 25);
       --shadow: 0 4px 16px oklch(0.25 0.015 55 / 0.08);
     }
+    html[data-theme="sepia"] { --paper: oklch(0.9 0.035 75); --surface: oklch(0.93 0.03 75); --muted: oklch(0.86 0.035 72); --ink: oklch(0.28 0.03 50); --muted-ink: oklch(0.42 0.035 55); --faint: oklch(0.5 0.03 60); --line: oklch(0.78 0.04 70); --bookshop-soft: oklch(0.87 0.045 72); }
+    html[data-theme="dark"] { --paper: oklch(0.2 0.012 60); --surface: oklch(0.25 0.012 60); --muted: oklch(0.3 0.012 60); --ink: oklch(0.92 0.012 80); --muted-ink: oklch(0.75 0.015 75); --faint: oklch(0.65 0.015 70); --line: oklch(0.38 0.015 65); --primary: oklch(0.15 0.012 55); --primary-contrast: oklch(0.95 0.01 85); --bookshop: oklch(0.75 0.08 75); --bookshop-soft: oklch(0.3 0.03 70); --bookshop-line: oklch(0.45 0.04 75); --eco-soft: oklch(0.28 0.02 140); --theatre-soft: oklch(0.28 0.02 15); --archive-soft: oklch(0.28 0.02 240); --danger-soft: oklch(0.3 0.04 25); color-scheme: dark; }
+    html[data-theme="dark"] .leaflet-tile-pane { filter: brightness(.75) contrast(1.1); }
+    html[data-theme="dark"] img { filter: brightness(.92); }
+    .hdr-ico { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: color-mix(in oklch, var(--primary) 60%, transparent); border: 1px solid var(--bookshop); color: var(--bookshop-light); }
+    .gs-hit { display: block; width: 100%; text-align: left; padding: 8px 10px; border-radius: 8px; }
+    .gs-hit:hover, .gs-hit:focus { background: var(--bookshop-soft); outline: none; }
     .trail-num { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: var(--primary); color: var(--primary-contrast); border: 2px solid var(--bookshop-light); font-size: 12px; font-weight: 700; }
     .trail-marker { background: transparent; border: 0; }
     body { background: var(--paper); color: var(--ink); letter-spacing: 0; }
@@ -64,10 +78,16 @@
     button, input, select, textarea, article, [class*="rounded-xl"], [class*="rounded-2xl"] { border-radius: 6px; }
     button { min-height: 32px; }
     button:focus-visible, .bookshop-card:focus-visible { outline: 2px solid var(--bookshop); outline-offset: 3px; }
+    .sub-nav { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:0 0 18px; padding-bottom:2px; }
+    .sub-nav::-webkit-scrollbar { display:none; }
+    .sub-pill { flex-shrink:0; white-space:nowrap; font-size:13px; font-weight:700; padding:6px 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--muted-ink); cursor:pointer; }
+    .sub-pill[aria-current="true"] { background:var(--bookshop); border-color:var(--bookshop); color:var(--primary-contrast); }
+    @media (max-width: 1279px) { .main-nav { justify-content:space-between; } .main-nav .nav-group { flex:1 1 0; justify-content:center; } }
     .nav-btn { background: transparent !important; }
     .nav-btn:hover { background: var(--ink) !important; color: var(--primary-contrast) !important; }
     .main-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; max-width: 100%; }
     .main-nav::-webkit-scrollbar { display: none; }
+    .main-nav .nav-group[aria-current="true"], .main-nav .nav-group[aria-current="true"]:hover { background: var(--bookshop) !important; color: var(--primary-contrast) !important; }
     .main-nav .nav-btn { white-space: nowrap; flex-shrink: 0; padding: 6px 8px !important; }
     @media (max-width: 1279px) { .main-nav { order: 3; width: 100%; } }
     #tab-directory, #directory-modal { --bookshop: var(--archive); --bookshop-soft: var(--archive-soft); --bookshop-line: var(--archive-line); }
@@ -202,19 +222,15 @@
       </div>
 
       <div class="nav-wrap" id="nav-wrap"><nav class="main-nav flex gap-1 text-xs sm:text-sm font-medium">
-        <button onclick="switchTab('map')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-map-location-dot"></i> 書店地圖</button>
-        <button onclick="switchTab('directory')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-book-open"></i> 文化檔案</button>
-        <button onclick="switchTab('shop')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-store"></i> 網上商店</button>
-        <button onclick="switchTab('reading')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-couch"></i> 閱書室 <span style="font-size:10px;background:var(--bookshop);color:var(--primary-contrast);border-radius:999px;padding:0 6px">預約制</span></button>
-        <button onclick="switchTab('eco')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-leaf"></i> 農業/環保</button>
-        <button onclick="switchTab('theatre')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-masks-theater"></i> 劇團</button>
-        <button onclick="switchTab('zine')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-shapes"></i> 小誌 Zine</button>
-        <button onclick="switchTab('voices')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-microphone-lines"></i> 文化之聲</button>
-         <button onclick="switchTab('passport')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-stamp"></i> 漫步手帳</button>
-        <button onclick="switchTab('cards')" class="nav-btn hover:text-bookshop-light bg-primary/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-bookmark"></i> 閱讀解憂籤</button>
+        <button type="button" data-group="explore" onclick="switchTab('map')" class="nav-btn nav-group hover:text-bookshop-light px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-map-location-dot"></i> 漫步地圖</button>
+        <button type="button" data-group="space" onclick="switchTab('shop')" class="nav-btn nav-group hover:text-bookshop-light px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-store"></i> 書店空間</button>
+        <button type="button" data-group="arts" onclick="switchTab('voices')" class="nav-btn nav-group hover:text-bookshop-light px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-masks-theater"></i> 藝文專題</button>
+        <button type="button" data-group="notes" onclick="switchTab('passport')" class="nav-btn nav-group hover:text-bookshop-light px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5"><i class="fa-solid fa-stamp"></i> 讀者手帳</button>
       </nav></div>
 
       <div class="flex items-center gap-2">
+        <button type="button" class="hdr-ico" onclick="gsOpen()" aria-label="全站搜尋" title="全站搜尋"><i class="fa-solid fa-magnifying-glass"></i></button>
+        <button type="button" class="hdr-ico" id="theme-btn" onclick="themeCycle()" aria-label="切換閱讀模式" title="切換閱讀模式">☀️</button>
         <div class="relative cursor-pointer bg-primary hover:bg-primary px-3 py-1.5 rounded-full transition flex items-center gap-2" onclick="goToCartCheckout()">
           <i class="fa-solid fa-cart-shopping text-base text-bookshop-light"></i>
           <span class="text-xs font-semibold">購物車</span>
@@ -237,6 +253,7 @@
 
   <!-- 主要內容區 -->
   <main class="culture-main max-w-6xl mx-auto px-4 py-6 flex-grow w-full">
+    <nav id="sub-nav" class="sub-nav" aria-label="子分頁"></nav>
 
     <!-- 1. 書店地圖 Tab -->
     <section id="tab-map" class="tab-content active">
@@ -822,6 +839,7 @@
         <button type="button" onclick="ppSetView('timeline')" id="pp-v-timeline" class="border border-line px-3 py-1 rounded-full text-xs font-semibold">足跡時間軸</button>
         <span class="flex-1"></span>
         <button type="button" onclick="ppShareImage()" class="border border-line px-3 py-1 rounded-full text-xs">🖼️ 下載足跡小卡</button>
+        <button type="button" onclick="ppPoster()" class="bg-primary text-primary-contrast px-3 py-1 rounded-full text-xs font-bold">🖼️ 匯出足跡海報</button>
         <button type="button" onclick="ppCopyList()" class="border border-line px-3 py-1 rounded-full text-xs">📋 複製足跡清單</button>
         <button type="button" onclick="ppExport()" class="border border-line px-3 py-1 rounded-full text-xs">備份代碼</button>
         <button type="button" onclick="ppImport()" class="border border-line px-3 py-1 rounded-full text-xs">匯入</button>
@@ -1395,6 +1413,19 @@
       return `我的城市漫步手帳（${ppTitle(list.length)}）\n已走訪 ${list.length} 間書店：\n` + list.map(b => `・${st[String(b.id)].date} ${b.name}`).join('\n') + '\n\nhttps://hkcultureguide.com';
     }
     async function ppCopyList() { try { await navigator.clipboard.writeText(ppVisitedText()); ppToast('已複製足跡清單'); } catch { prompt('請複製以下內容：', ppVisitedText()); } }
+    async function ppPoster() {
+      const st = ppLoad().stamps;
+      const list = allBookshops.filter(b => st[String(b.id)]).sort((a, c) => st[String(a.id)].ts - st[String(c.id)].ts);
+      const colorVar = b => (ppColor(b).match(/--[\w-]+/) || ['--bookshop'])[0];
+      try {
+        ppToast('正在繪製海報…');
+        const blob = await PassportPoster.render({ title: ppTitle(list.length), count: list.length, regions: new Set(list.map(b => b.region)).size, trails: ppTrailsDone(st).length, shops: list.map(b => ({ name: b.name, date: st[String(b.id)].date, color: colorVar(b) })) });
+        const file = new File([blob], 'my-stroll-passport.png', { type: 'image/png' });
+        if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: '我的城市漫步手帳' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        ppToast('海報已下載');
+      } catch { ppToast('暫時未能產生海報'); }
+    }
     function ppExport() { const code = btoa(unescape(encodeURIComponent(JSON.stringify(ppLoad())))); navigator.clipboard?.writeText(code).then(() => ppToast('備份代碼已複製'), () => {}); prompt('你的手帳備份代碼（請妥善保存）：', code); }
     function ppImport() {
       const code = prompt('貼上手帳備份代碼（會與現有印章合併）：'); if (!code) return;
@@ -1660,7 +1691,20 @@
       }
     }
 
+    const NAV_GROUPS = {
+      explore: [['map','🗺️ 書店地圖'],['directory','📖 文化檔案']],
+      space: [['shop','🛒 網上商店'],['reading','🛋️ 閱書室（預約制）']],
+      arts: [['voices','🎙️ 文化之聲'],['zine','📑 小誌 Zine'],['theatre','🎭 劇團'],['eco','🌱 農業/環保']],
+      notes: [['passport','📓 漫步手帳'],['cards','🔖 閱讀解憂籤']]
+    };
+    function renderNavGroups(tabId) {
+      const group = Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].some(t => t[0] === tabId)) || 'explore';
+      document.querySelectorAll('.nav-group').forEach(b => b.setAttribute('aria-current', String(b.dataset.group === group)));
+      const sub = document.getElementById('sub-nav');
+      if (sub) sub.innerHTML = NAV_GROUPS[group].map(([id,label]) => `<button type="button" class="sub-pill" aria-current="${id===tabId}" onclick="switchTab('${id}')">${label}</button>`).join('');
+    }
     function switchTab(tabId) {
+      renderNavGroups(tabId);
       document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
       
       const targetMap = {
@@ -2694,7 +2738,7 @@ function rrbOpen(id){const b=rrbAll.find(x=>x.id===id);if(!b)return;let m=docume
  if(!m){m=document.createElement('div');m.id='rrb-modal';m.className='fixed inset-0 z-50 flex items-center justify-center p-4';m.style.background='rgba(30,26,22,.6)';m.setAttribute('role','dialog');m.onclick=e=>{if(e.target===m)m.remove();};document.body.appendChild(m);}
  m.innerHTML=`<div style="background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:520px;width:100%;max-height:88vh;overflow-y:auto;padding:20px;position:relative"><button aria-label="關閉" onclick="document.getElementById('rrb-modal').remove()" style="position:absolute;top:10px;right:12px;font-size:20px;color:var(--muted-ink)">✕</button><div class="flex gap-4 flex-col sm:flex-row">${b.cover_url?`<img src="${rrbEsc(b.cover_url)}" alt="${rrbEsc(b.title)}" style="width:150px;aspect-ratio:3/4;object-fit:cover;border-radius:10px;flex-shrink:0">`:`<div style="width:150px;aspect-ratio:3/4;border-radius:10px;background:var(--bookshop-soft);display:flex;align-items:center;justify-content:center;font-size:40px;flex-shrink:0">📕</div>`}<div><div class="text-xs" style="color:var(--bookshop)">${b.featured?'⭐ 今期在架精選':'📚 閱書室藏書'}</div><h3 class="font-bold text-lg mt-1" style="color:var(--ink)">${rrbEsc(b.title)}</h3>${b.author?`<div class="text-sm" style="color:var(--muted-ink)">${rrbEsc(b.author)}</div>`:''}<div class="text-xs mt-2" style="color:var(--faint)">${b.category?'分類：'+rrbEsc(b.category):''}${b.shelf?'<br>架位：'+rrbEsc(b.shelf):''}</div></div></div><div class="mt-4 pt-3" style="border-top:1px solid var(--line)"><div class="font-bold text-sm" style="color:var(--ink)">✍️ 店長手記</div><p class="text-sm mt-2 leading-7" style="color:var(--muted-ink);white-space:pre-line">${b.note?rrbEsc(b.note):'店長暫未寫低手記，歡迎到閱書室親手翻閱。'}</p></div><p class="text-xs mt-3" style="color:var(--faint)">僅供室內閱覽，不設外借。</p></div>`;}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('rrb-modal')?.remove();});
-document.addEventListener('DOMContentLoaded',()=>{const w=document.getElementById('nav-wrap'),n=w&&w.querySelector('nav');if(!n)return;const u=()=>w.classList.toggle('at-end',n.scrollLeft+n.clientWidth>=n.scrollWidth-4);n.addEventListener('scroll',u,{passive:true});addEventListener('resize',u);u();});
+document.addEventListener('DOMContentLoaded',()=>{const w=document.getElementById('nav-wrap'),n=w&&w.querySelector('nav');if(!n)return;const u=()=>w.classList.toggle('at-end',n.scrollLeft+n.clientWidth>=n.scrollWidth-4);n.addEventListener('scroll',u,{passive:true});addEventListener('resize',u);u();renderNavGroups('map');});
 function rrbToggleCat(){document.getElementById('rrb-cat').classList.toggle('hidden');}
 function rrbRenderCat(){const q=document.getElementById('rrb-q').value.toLowerCase(),c=document.getElementById('rrb-c').value,s=document.getElementById('rrb-s').value;
  let l=rrbAll.filter(b=>(!c||b.category===c)&&(!q||(b.title+' '+(b.author||'')).toLowerCase().includes(q)));
@@ -2728,5 +2772,42 @@ async function rrSubmit(e){e.preventDefault();const plan=document.getElementById
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"0c6083c39cf2474e83279f92db233a27"}'></script>
 <!-- End Cloudflare Web Analytics -->
 <script src="ebook-recommendations.js"></script>
+<div id="gs-modal" class="fixed inset-0 z-[3000] hidden items-start justify-center p-4 pt-16" style="background:oklch(0.2 0.01 55 / .5)" onclick="if(event.target===this)gsClose()" role="dialog" aria-modal="true" aria-label="全站搜尋">
+  <div class="bg-surface text-ink w-full max-w-xl rounded-2xl shadow-xl border border-line p-4 max-h-[80dvh] flex flex-col">
+    <div class="flex gap-2 items-center mb-3"><i class="fa-solid fa-magnifying-glass text-faint"></i>
+      <input id="gs-input" type="search" placeholder="搜尋書名、作者、書店或節目…" aria-label="搜尋關鍵字" class="flex-1 bg-transparent border-b border-line py-1 outline-none text-sm" oninput="gsRun()">
+      <button type="button" onclick="gsClose()" aria-label="關閉搜尋" class="text-faint px-2">✕</button></div>
+    <div id="gs-results" class="overflow-y-auto text-sm" aria-live="polite"><p class="text-faint text-xs">輸入關鍵字，一次搜尋網店、3ook 電子書、作者、書店及文化之聲。</p></div>
+  </div>
+</div>
+<script>
+  const THEMES = [['light','☀️','日間紙感'],['sepia','📜','復古深褐'],['dark','🌙','暗色墨水']];
+  function themeApply(t) { if (t === 'light') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; const m = THEMES.find(x => x[0] === t) || THEMES[0]; const b = document.getElementById('theme-btn'); if (b) { b.textContent = m[1]; b.title = '閱讀模式：' + m[2]; b.setAttribute('aria-label', '切換閱讀模式（目前：' + m[2] + '）'); } }
+  function themeCycle() { const cur = document.documentElement.dataset.theme || 'light'; const next = THEMES[(THEMES.findIndex(x => x[0] === cur) + 1) % THEMES.length]; try { localStorage.setItem('hkculture_theme', next[0]); } catch {} themeApply(next[0]); if (typeof ppToast === 'function') ppToast('已切換：' + next[2]); }
+  themeApply(document.documentElement.dataset.theme || 'light');
+  let gsEbooks = null, gsTimer = null;
+  const gsE = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function gsOpen() {
+    const m = document.getElementById('gs-modal'); m.classList.remove('hidden'); m.classList.add('flex'); document.getElementById('gs-input').focus();
+    if (typeof voicesLoaded !== 'undefined' && !voicesLoaded) _supabase.from('culture_voices').select('*').order('sort_order').then(({data}) => { if (data && !voicesLoaded) allVoices = data; gsRun(); });
+    if (!gsEbooks) _supabase.from('ebook_recommendations').select('title,author,book_url').eq('active', true).order('sort_order').then(({data}) => { gsEbooks = data || []; gsRun(); });
+  }
+  function gsClose() { const m = document.getElementById('gs-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') gsClose(); });
+  function gsRun() { clearTimeout(gsTimer); gsTimer = setTimeout(gsRender, 150); }
+  function gsRender() {
+    const q = document.getElementById('gs-input').value.trim().toLowerCase(), out = document.getElementById('gs-results');
+    if (!q) { out.innerHTML = '<p class="text-faint text-xs">輸入關鍵字，一次搜尋網店、3ook 電子書、作者、書店及文化之聲。</p>'; return; }
+    const has = (...f) => f.some(v => String(v || '').toLowerCase().includes(q));
+    const groups = [
+      ['📚 網店書籍及文創', allProducts.filter(p => has(p.name, p.title, p.author, p.publisher)).slice(0, 8).map(p => `<button type="button" class="gs-hit" onclick="gsClose();switchTab('shop');openBookModal(${JSON.stringify(p.id)})"><b>${gsE(p.name || p.title)}</b>${p.is_preorder ? ' <span class="text-xs text-bookshop">⏳ 預購</span>' : ''}<span class="block text-xs text-muted-ink">${gsE(p.author || '')}</span></button>`)],
+      ['📱 3ook 電子書', (gsEbooks || []).filter(b => has(b.title, b.author)).slice(0, 6).map(b => `<a class="gs-hit" href="${gsE(b.book_url)}" target="_blank" rel="noopener"><b>${gsE(b.title)}</b> ↗<span class="block text-xs text-muted-ink">${gsE(b.author)}</span></a>`)],
+      ['✍️ 作者', allAuthors.filter(a => has(a.name, a.bio)).slice(0, 6).map(a => `<button type="button" class="gs-hit" onclick="gsClose();switchTab('directory')"><b>${gsE(a.name)}</b></button>`)],
+      ['🗺️ 書店', allBookshops.filter(b => has(b.name, b.address, b.region, b.description)).slice(0, 8).map(b => `<button type="button" class="gs-hit" onclick="gsClose();switchTab('map');setTimeout(()=>focusTrailStop(${JSON.stringify(b.id)}),300)"><b>${gsE(b.name)}</b>${b.status === 'closed' ? ' <span class="text-xs text-faint">已結業</span>' : ''}<span class="block text-xs text-muted-ink">${gsE(b.address || b.region || '')}</span></button>`)],
+      ['🎙️ 文化之聲', (typeof allVoices !== 'undefined' ? allVoices : []).filter(v => has(v.name, v.host, v.description)).slice(0, 6).map(v => `<button type="button" class="gs-hit" onclick="gsClose();switchTab('voices')"><b>${gsE(v.name)}</b><span class="block text-xs text-muted-ink">${gsE(v.host || '')}</span></button>`)],
+    ].filter(g => g[1].length);
+    out.innerHTML = groups.length ? groups.map(([t, h]) => `<p class="text-xs font-bold text-bookshop mt-2 mb-1">${t}</p>${h.join('')}`).join('') : '<p class="text-faint text-xs">搵唔到相關結果，試下其他關鍵字。</p>';
+  }
+</script>
 </body>
 </html>
