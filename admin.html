@@ -192,7 +192,7 @@
       <div class="flex justify-between items-center mb-4">
         <div>
           <h2 class="text-xl font-bold text-slate-800">📊 銷售統計</h2>
-          <p class="text-xs text-slate-500">統計已確認（已確認／待付款、訂金已付、已完成）訂單：每本書賣出數量、現存餘數，以及每月總成交金額。</p>
+          <p class="text-xs text-slate-500">統計已確認（已確認／待付款、訂金已付、已完成）訂單：書籍與文創周邊分開列出賣出數量、現存餘數及每筆銷售日期，以及每月總成交金額。</p>
         </div>
         <button onclick="fetchSalesStats()" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-50 transition flex items-center gap-1.5 shadow-sm">
           <i class="fa-solid fa-rotate"></i> 重新整理
@@ -208,10 +208,16 @@
         </div>
         <div class="bg-white p-5 rounded-2xl shadow-sm border">
           <h3 class="font-bold text-amber-900 mb-3 border-b pb-2 text-sm">每本書 / 商品銷量與餘數</h3>
+          <div id="st-tabs" class="flex flex-wrap gap-2 mb-3 text-xs" role="tablist" aria-label="商品類型">
+            <button type="button" role="tab" data-st-type="書籍" onclick="setStatsType('書籍')" class="st-tab px-3 py-1.5 rounded-full border font-bold">📚 書籍</button>
+            <button type="button" role="tab" data-st-type="文創周邊" onclick="setStatsType('文創周邊')" class="st-tab px-3 py-1.5 rounded-full border font-bold">🎨 文創周邊</button>
+            <button type="button" role="tab" data-st-type="已下架" onclick="setStatsType('已下架')" class="st-tab px-3 py-1.5 rounded-full border font-bold hidden">🗂️ 已下架</button>
+          </div>
           <div class="flex flex-wrap items-center gap-2 mb-2 text-xs">
-            <input id="st-search" oninput="filterStatsProducts()" placeholder="🔍 搜尋書名" class="flex-1 min-w-[140px] border rounded-lg px-3 py-1.5">
+            <input id="st-search" oninput="filterStatsProducts()" placeholder="🔍 搜尋名稱／作者／創作者" class="flex-1 min-w-[140px] border rounded-lg px-3 py-1.5">
             <label class="flex items-center gap-1 text-slate-600"><input type="checkbox" id="st-low" onchange="filterStatsProducts()"> 只看售罄／低庫存</label>
           </div>
+          <p id="st-summary" class="text-[11px] text-slate-500 mb-2"></p>
           <div id="stats-products" class="text-xs max-h-96 overflow-y-auto"><p class="text-slate-400 italic">載入中…</p></div>
         </div>
       </div>
@@ -2296,6 +2302,51 @@ window.onload = async function () {
       fetchSalesStats();
     }
 
+    // 把已確認訂單整理成每件商品的銷量、餘數及逐筆銷售日期（新至舊）
+    function buildSalesRows(paidOrders, products) {
+      const sold = {};
+      paidOrders.forEach(o => parseItems(o).forEach(i => {
+        const key = i.id ? 'id:' + i.id : 'name:' + (i.name || '未命名');
+        const e = sold[key] || (sold[key] = { name: i.name || '未命名', qty: 0, amount: 0, history: [] });
+        const q = Number(i.qty) || 0;
+        e.qty += q;
+        e.amount += q * (Number(i.price) || 0);
+        e.history.push({ date: o.created_at || '', qty: q, branch: i.branch || '網店', orderNo: o.order_no || o.id, customer: o.customer_name || '' });
+      }));
+      const byDate = h => h.slice().sort((x, y) => String(y.date).localeCompare(String(x.date)));
+      const used = new Set();
+      const rows = products.map(p => {
+        const e = { qty: 0, amount: 0, history: [] };
+        ['id:' + p.id, 'name:' + p.name].forEach(key => {
+          if (!sold[key] || used.has(key)) return;
+          used.add(key);
+          e.qty += sold[key].qty; e.amount += sold[key].amount; e.history.push(...sold[key].history);
+        });
+        const stocks = parseStocks(p);
+        const merch = isMerchProduct(p);
+        return { type: merch ? '文創周邊' : '書籍', name: p.name, by: merch ? (p.creator || p.author || '') : (p.author || ''), sold: e.qty, amount: e.amount, remain: Object.values(stocks).reduce((a, b) => a + b, 0), stocks, history: byDate(e.history) };
+      }).sort((x, y) => y.sold - x.sold);
+      Object.keys(sold).filter(k => !used.has(k)).forEach(k => {
+        rows.push({ type: '已下架', name: sold[k].name, by: '', sold: sold[k].qty, amount: sold[k].amount, remain: null, stocks: {}, history: byDate(sold[k].history) });
+      });
+      return rows;
+    }
+    function fmtSaleDate(v, dateOnly) {
+      const d = new Date(v);
+      if (!v || isNaN(d)) return '日期不詳';
+      const o = { timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit' };
+      if (!dateOnly) Object.assign(o, { hour: '2-digit', minute: '2-digit', hour12: false });
+      return d.toLocaleString('zh-HK', o);
+    }
+    let _statsType = '書籍';
+    function setStatsType(t) { _statsType = t; filterStatsProducts(); }
+    function toggleStatsHistory(idx, btn) {
+      const row = document.getElementById('st-hist-' + idx);
+      if (!row) return;
+      const open = row.classList.toggle('hidden') === false;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
     // --- 1b. 銷售統計 ---
     async function fetchSalesStats() {
       const cards = document.getElementById('stats-cards');
@@ -2361,33 +2412,42 @@ window.onload = async function () {
             </tbody>
           </table>`;
 
-      const rows = (products || []).map(p => {
-        const s = soldMap['id:' + p.id] || soldMap['name:' + p.name] || { qty: 0, amount: 0, branches: {} };
-        const stocks = parseStocks(p);
-        const remain = Object.values(stocks).reduce((a, b) => a + b, 0);
-        return { name: p.name, sold: s.qty, amount: s.amount, remain, stocks };
-      }).sort((a, b) => b.sold - a.sold);
-
-      // 已刪除商品但有銷售紀錄
-      const known = new Set((products || []).flatMap(p => ['id:' + p.id, 'name:' + p.name]));
-      Object.keys(soldMap).filter(k => !known.has(k)).forEach(k => {
-        rows.push({ name: soldMap[k].name + '（已下架）', sold: soldMap[k].qty, amount: soldMap[k].amount, remain: null, stocks: {} });
+      const rows = buildSalesRows(paidOrders, products || []);
+      const unit = t => t === '書籍' ? '本' : '件';
+      ['書籍', '文創周邊', '已下架'].forEach(t => {
+        const list = rows.filter(r => r.type === t);
+        const btn = document.querySelector(`#st-tabs [data-st-type="${t}"]`);
+        if (!btn) return;
+        const label = { '書籍': '📚 書籍', '文創周邊': '🎨 文創周邊', '已下架': '🗂️ 已下架' }[t];
+        btn.textContent = `${label}（${list.length} 款・賣出 ${list.reduce((a, r) => a + r.sold, 0)} ${unit(t)}）`;
+        if (t === '已下架') btn.classList.toggle('hidden', list.length === 0);
       });
+      if (!rows.some(r => r.type === _statsType)) _statsType = '書籍';
 
       prodEl.innerHTML = rows.length === 0
         ? `<p class="text-slate-400 italic">暫無商品資料。</p>`
         : `<table class="w-full text-left">
-            <thead class="sticky top-0 bg-white z-10"><tr class="text-slate-500 border-b"><th class="py-1.5">書籍 / 商品</th><th class="py-1.5">賣出</th><th class="py-1.5">餘數</th><th class="py-1.5 text-right">銷售額</th></tr></thead>
-            <tbody>${rows.map(r => `
-              <tr class="border-b last:border-0" data-search="${String(r.name).toLowerCase().replace(/"/g, '')}" data-low="${r.remain !== null && r.remain <= 2 ? '1' : '0'}">
-                <td class="py-1.5 font-semibold text-slate-700">${r.name}
-                  ${Object.keys(r.stocks).length ? `<span class="block text-[10px] text-slate-400">${Object.entries(r.stocks).map(([b, q]) => b + ' ' + q).join(' ｜ ')}</span>` : ''}
+            <thead class="sticky top-0 bg-white z-10"><tr class="text-slate-500 border-b"><th class="py-1.5">名稱</th><th class="py-1.5">賣出</th><th class="py-1.5">餘數</th><th class="py-1.5 text-right">銷售額</th></tr></thead>
+            ${rows.map((r, idx) => `
+            <tbody class="st-item border-b" data-type="${r.type}" data-search="${escHtml([r.name, r.by].filter(Boolean).join(' ').toLowerCase())}" data-low="${r.remain !== null && r.remain <= 2 ? '1' : '0'}">
+              <tr>
+                <td class="py-1.5 font-semibold text-slate-700">${escHtml(r.name)}
+                  ${r.by ? `<span class="block text-[10px] text-slate-500 font-normal">${r.type === '文創周邊' ? '創作者' : '作者'}：${escHtml(r.by)}</span>` : ''}
+                  ${Object.keys(r.stocks).length ? `<span class="block text-[10px] text-slate-400 font-normal">${Object.entries(r.stocks).map(([b, q]) => escHtml(b) + ' ' + q).join(' ｜ ')}</span>` : ''}
+                  ${r.history.length
+                    ? `<button type="button" onclick="toggleStatsHistory(${idx}, this)" aria-expanded="false" aria-controls="st-hist-${idx}" class="mt-1 text-[10px] font-bold text-amber-800 underline">📅 銷售日期（${r.history.length} 筆・最近 ${fmtSaleDate(r.history[0].date, true)}）</button>`
+                    : `<span class="block mt-1 text-[10px] text-slate-400 font-normal">尚未有銷售紀錄</span>`}
                 </td>
-                <td class="py-1.5">${r.sold}</td>
-                <td class="py-1.5 ${r.remain === null ? 'text-slate-400' : (r.remain === 0 ? 'text-red-600 font-bold' : (r.remain <= 2 ? 'text-amber-600 font-bold' : ''))}">${r.remain === null ? '—' : r.remain + (r.remain === 0 ? '（售罄）' : '')}</td>
-                <td class="py-1.5 text-right">HK$ ${r.amount.toLocaleString()}</td>
-              </tr>`).join('')}
-            </tbody>
+                <td class="py-1.5 align-top">${r.sold} ${unit(r.type)}</td>
+                <td class="py-1.5 align-top ${r.remain === null ? 'text-slate-400' : (r.remain === 0 ? 'text-red-600 font-bold' : (r.remain <= 2 ? 'text-amber-600 font-bold' : ''))}">${r.remain === null ? '—' : r.remain + (r.remain === 0 ? '（售罄）' : '')}</td>
+                <td class="py-1.5 align-top text-right">HK$ ${r.amount.toLocaleString()}</td>
+              </tr>
+              ${r.history.length ? `<tr id="st-hist-${idx}" class="hidden"><td colspan="4" class="pb-2">
+                <table class="w-full bg-amber-50 rounded-lg text-[11px]">
+                  <thead><tr class="text-slate-500"><th class="px-2 py-1">銷售日期</th><th class="px-2 py-1">數量</th><th class="px-2 py-1">分店</th><th class="px-2 py-1">訂單／顧客</th></tr></thead>
+                  <tbody>${r.history.map(h => `<tr class="border-t border-amber-100"><td class="px-2 py-1 whitespace-nowrap">${fmtSaleDate(h.date)}</td><td class="px-2 py-1">${h.qty} ${unit(r.type)}</td><td class="px-2 py-1">${escHtml(h.branch)}</td><td class="px-2 py-1">#${escHtml(h.orderNo)} ${escHtml(h.customer)}</td></tr>`).join('')}</tbody>
+                </table></td></tr>` : ''}
+            </tbody>`).join('')}
           </table>`;
       filterStatsProducts();
     }
@@ -3549,10 +3609,20 @@ longitude: longitude,
     function filterStatsProducts() {
       const q = (document.getElementById('st-search')?.value || '').trim().toLowerCase();
       const low = document.getElementById('st-low')?.checked;
-      document.querySelectorAll('#stats-products tbody tr').forEach(tr => {
-        const ok = (!q || (tr.dataset.search || '').includes(q)) && (!low || tr.dataset.low === '1');
-        tr.style.display = ok ? '' : 'none';
+      document.querySelectorAll('#st-tabs .st-tab').forEach(b => {
+        const on = b.dataset.stType === _statsType;
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+        b.classList.toggle('bg-amber-900', on); b.classList.toggle('text-white', on);
+        b.classList.toggle('bg-white', !on); b.classList.toggle('text-slate-700', !on);
       });
+      let shown = 0;
+      document.querySelectorAll('#stats-products tbody.st-item').forEach(tb => {
+        const ok = tb.dataset.type === _statsType && (!q || (tb.dataset.search || '').includes(q)) && (!low || tb.dataset.low === '1');
+        tb.style.display = ok ? '' : 'none';
+        if (ok) shown++;
+      });
+      const sum = document.getElementById('st-summary');
+      if (sum) sum.textContent = _statsType === '已下架' ? `顯示 ${shown} 款（商品已刪除，只保留銷售紀錄）` : `顯示 ${shown} 款${_statsType}`;
     }
     async function fetchProducts() {
       const { data } = await _supabase.from('shop_products').select('*').order('sort_order', { ascending: true, nullsFirst: false }).order('id', { ascending: false });
