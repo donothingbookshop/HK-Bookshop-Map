@@ -21,6 +21,8 @@
 
   <!-- html2pdf.js 用於下載收據 PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="consignment-calc.js"></script>
+  <script src="consignment-admin.js"></script>
 
   <style>
     #admin-bookshop-map {
@@ -410,6 +412,7 @@
               <div>
                 <label class="block font-bold text-slate-700 mb-1">結算狀態 *</label>
                 <select id="c-status" class="w-full border rounded-lg px-3 py-2 bg-white">
+                  <option value="auto">自動（按已付金額判斷）</option>
                   <option value="未結算">未結算</option>
                   <option value="部分結算">部分結算</option>
                   <option value="已結算">已結算</option>
@@ -464,6 +467,31 @@
             <p class="text-slate-400 italic">載入中...</p>
           </div>
         </div>
+      </div>
+
+      <div class="bg-white p-6 rounded-2xl shadow-sm border mt-6 text-xs">
+        <h2 class="text-lg font-bold text-amber-900 mb-1 border-b pb-2">🧾 寄售結算單</h2>
+        <p class="text-slate-500 mb-4">揀寄售人同日期範圍，列出期內賣咗乜、應分金額、期內已付同尚欠，可下載 PDF 畀寄售人。</p>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end mb-3">
+          <div>
+            <label for="cs-name" class="block font-bold text-slate-700 mb-1">寄售人</label>
+            <select id="cs-name" onchange="renderStatement()" class="w-full border rounded-lg px-3 py-2 bg-white"><option value="">請揀寄售人…</option></select>
+          </div>
+          <div>
+            <label for="cs-from" class="block font-bold text-slate-700 mb-1">由</label>
+            <input type="date" id="cs-from" onchange="renderStatement()" class="w-full border rounded-lg px-3 py-2">
+          </div>
+          <div>
+            <label for="cs-to" class="block font-bold text-slate-700 mb-1">至</label>
+            <input type="date" id="cs-to" onchange="renderStatement()" class="w-full border rounded-lg px-3 py-2">
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="setStatementRange('last')" class="flex-1 bg-slate-100 border rounded-lg px-2 py-2 font-semibold">上個月</button>
+            <button type="button" onclick="setStatementRange('this')" class="flex-1 bg-slate-100 border rounded-lg px-2 py-2 font-semibold">本月</button>
+          </div>
+        </div>
+        <div id="cs-preview" class="max-w-2xl"><p class="text-slate-400 italic">揀寄售人同日期範圍，就會列出期內賣咗乜同應付金額。</p></div>
+        <button type="button" id="cs-pdf-btn" disabled onclick="downloadStatementPdf()" class="bg-amber-900 disabled:bg-slate-300 text-white px-4 py-2 rounded-xl font-semibold"><i class="fa-solid fa-file-pdf mr-1"></i>下載結算單 PDF</button>
       </div>
     </section>
 
@@ -1461,6 +1489,28 @@
     </div>
   </div>
 
+  <!-- 寄售結算單 PDF 模板（格式跟寄售單一致） -->
+  <div id="consign-statement-pdf-template" class="hidden bg-white p-8 mx-auto text-slate-800 font-sans" style="width: 460px;">
+    <div class="text-center mb-4">
+      <h1 class="text-lg font-bold">無所事事小書店 Donothing Bookshop</h1>
+      <p class="text-xs text-slate-500">寄售結算單 Consignment Statement</p>
+    </div>
+    <div class="space-y-1.5 text-xs mb-4">
+      <p><strong>發出日期：</strong><span id="spdf-date"></span></p>
+      <p><strong>寄售人：</strong><span id="spdf-name"></span>（<span id="spdf-type"></span>）</p>
+      <p><strong>聯絡：</strong><span id="spdf-contact"></span></p>
+      <p><strong>結算期：</strong><span id="spdf-period"></span></p>
+    </div>
+    <div id="spdf-body"></div>
+    <div class="grid grid-cols-2 gap-6 text-[10px] text-slate-500 mb-4">
+      <div class="border-t pt-1">寄售人簽署</div>
+      <div class="border-t pt-1">書店代表簽署</div>
+    </div>
+    <div class="text-center text-[10px] text-slate-400 border-t pt-3">
+      <p>此結算單按已確認訂單、門市收據及市集銷售紀錄計算，雙方各持一份。</p>
+    </div>
+  </div>
+
   <!-- 寄售單 PDF 收據模板 -->
   <div id="consign-pdf-template" class="hidden bg-white p-8 mx-auto text-slate-800 font-sans" style="width: 460px;">
     <div class="text-center mb-4">
@@ -2126,6 +2176,7 @@ window.onload = async function () {
   });
 
   document.getElementById(`sec-${secId}`).classList.add('active');
+  if (secId === 'consignments') fetchConsignments();
 
   document.querySelectorAll('.admin-nav-btn').forEach(btn => {
     btn.className = "admin-nav-btn bg-white hover:bg-slate-50 border text-slate-700 p-3 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-2";
@@ -2631,9 +2682,19 @@ window.onload = async function () {
         <input type="number" placeholder="數量" value="${item.qty != null ? item.qty : 1}" min="1" oninput="calcConsignTotals()" class="c-item-qty col-span-1 border rounded px-1.5 py-1.5" required>
         <input type="number" placeholder="分成%" value="${share}" min="0" max="100" oninput="calcConsignTotals()" class="c-item-share col-span-1 border rounded px-1.5 py-1.5">
         <button type="button" onclick="this.parentElement.remove(); calcConsignTotals();" class="col-span-1 text-red-500 hover:text-red-700"><i class="fa-solid fa-trash"></i></button>
+        <p class="c-item-link col-span-12 -mt-1 text-[10px]"></p>
       `;
+      if (item.product_id) row.dataset.productId = item.product_id;
+      setConsignLinkNote(row);
       container.appendChild(row);
       calcConsignTotals();
+    }
+
+    function setConsignLinkNote(row) {
+      const el = row.querySelector('.c-item-link');
+      const linked = !!row.dataset.productId;
+      el.className = 'c-item-link col-span-12 -mt-1 text-[10px] ' + (linked ? 'text-emerald-700' : 'text-orange-600');
+      el.textContent = linked ? '🔗 已連結庫存，會自動計實際銷量' : '未連結庫存：請用上面「帶入書籍／帶入文創」揀選；儲存時會嘗試按相同名稱自動連結。';
     }
 
     function applyDefaultShare() {
@@ -2653,7 +2714,8 @@ window.onload = async function () {
           isbn: row.querySelector('.c-item-isbn').value.trim(),
           price: Number(row.querySelector('.c-item-price').value) || 0,
           qty: Number(row.querySelector('.c-item-qty').value) || 0,
-          share_pct: Number(row.querySelector('.c-item-share').value) || 0
+          share_pct: Number(row.querySelector('.c-item-share').value) || 0,
+          product_id: Number(row.dataset.productId) || null
         });
       });
       return items;
@@ -2677,44 +2739,22 @@ window.onload = async function () {
       document.getElementById('c-payable').innerText = s.payable;
     }
 
-    async function fetchConsignments() {
-      const { data, error } = await _supabase.from('consignments').select('*').order('created_at', { ascending: false });
-      const list = document.getElementById('consign-list');
-      if (error) { list.innerHTML = `<p class="text-red-600">載入失敗：${error.message}</p>`; return; }
-      consignCache = data || [];
-      if (!consignCache.length) { list.innerHTML = '<p class="text-slate-400 italic">尚未開立任何寄售單。</p>'; return; }
-      list.innerHTML = consignCache.map(c => {
-        const items = Array.isArray(c.items) ? c.items : [];
-        const books = items.filter(i => i.category !== '文創').reduce((a, b) => a + (b.qty || 0), 0);
-        const crafts = items.filter(i => i.category === '文創').reduce((a, b) => a + (b.qty || 0), 0);
-        const statusColor = c.settlement_status === '已結算' ? 'bg-emerald-100 text-emerald-800' : (c.settlement_status === '部分結算' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700');
-        return `
-        <div class="border rounded-xl p-3">
-          <div class="flex justify-between items-start gap-2">
-            <div>
-              <p class="font-bold text-slate-800">${c.consignor_name} <span class="text-[10px] text-slate-500">${c.consignor_type || ''}</span></p>
-              <p class="text-[11px] text-slate-500">${c.consignment_no || ('#' + c.id)} · ${c.branch || '—'}</p>
-              <p class="text-[11px] text-slate-500">${c.start_date || '—'} 至 ${c.end_date || '—'}</p>
-              <p class="text-[11px] text-slate-600 mt-1">📚 ${books} 本 · 🎨 ${crafts} 件 · 定價 HK$ ${c.total_retail} · 應付 HK$ ${c.payable_amount}</p>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusColor}">${c.settlement_status}</span>
-          </div>
-          <div class="flex flex-wrap gap-1.5 mt-2">
-            <button onclick="downloadConsignPdf(${c.id})" class="bg-amber-900 text-white px-2 py-1 rounded text-[11px] font-semibold"><i class="fa-solid fa-file-pdf mr-1"></i>下載收據</button>
-            <button onclick="editConsignment(${c.id})" class="bg-slate-100 border px-2 py-1 rounded text-[11px] font-semibold">編輯</button>
-            <button onclick="setConsignStatus(${c.id}, '已結算')" class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-1 rounded text-[11px] font-semibold">標記已結算</button>
-            <button onclick="deleteConsignment(${c.id})" class="text-red-600 px-2 py-1 rounded text-[11px] font-semibold">刪除</button>
-          </div>
-        </div>`;
-      }).join('');
-    }
-
     async function saveConsignment(e) {
       e.preventDefault();
       const items = readConsignItems();
       if (!items.length) { alert('請至少加入一個寄售項目。'); return; }
+      await loadConsignPickers();
+      items.forEach(i => {
+        if (i.product_id) return;
+        const hits = (_cpProducts || []).filter(p => (p.name || '').trim() === i.name);
+        if (hits.length === 1) i.product_id = hits[0].id;
+      });
+      const unlinked = items.filter(i => !i.product_id);
+      if (unlinked.length && !confirm(`以下貨品未連結庫存，銷量只可以按名稱對照，可能計漏：\n${unlinked.map(i => '・' + i.name).join('\n')}\n\n照樣儲存？`)) return;
       const s = consignSums(items);
       const id = document.getElementById('c-id').value;
+      const statusChoice = document.getElementById('c-status').value;
+      const prev = id ? consignCache.find(x => String(x.id) === String(id)) : null;
       const payload = {
         consignor_name: document.getElementById('c-name').value.trim(),
         consignor_type: document.getElementById('c-type').value,
@@ -2728,7 +2768,8 @@ window.onload = async function () {
         default_share_pct: Number(document.getElementById('c-share').value) || 0,
         total_retail: s.retail,
         payable_amount: s.payable,
-        settlement_status: document.getElementById('c-status').value,
+        settlement_status: statusChoice === 'auto' ? ((prev && prev.settlement_status) || '未結算') : statusChoice,
+        status_manual: statusChoice !== 'auto',
         notes: document.getElementById('c-notes').value.trim()
       };
 
@@ -2744,6 +2785,7 @@ window.onload = async function () {
 
       if (error) { alert('儲存失敗：' + error.message); return; }
       await fetchConsignments();
+      if (saved) { await syncConsignStatus(saved.id); renderConsignments(); }
       resetConsignForm();
       if (saved && confirm('寄售單已儲存！要即刻下載 PDF 收據嗎？')) downloadConsignPdf(saved.id);
     }
@@ -2761,7 +2803,7 @@ window.onload = async function () {
       document.getElementById('c-start').value = c.start_date || '';
       document.getElementById('c-end').value = c.end_date || '';
       document.getElementById('c-share').value = c.default_share_pct != null ? c.default_share_pct : 70;
-      document.getElementById('c-status').value = c.settlement_status || '未結算';
+      document.getElementById('c-status').value = c.status_manual ? (c.settlement_status || '未結算') : 'auto';
       document.getElementById('c-notes').value = c.notes || '';
       document.getElementById('consign-items-container').innerHTML = '';
       (Array.isArray(c.items) ? c.items : []).forEach(i => addConsignItemRow(i));
@@ -2777,12 +2819,6 @@ window.onload = async function () {
       document.getElementById('consign-items-container').innerHTML = '';
       addConsignItemRow({ category: '書籍' });
       document.getElementById('consign-form-title').innerText = '🤝 開立寄售單';
-    }
-
-    async function setConsignStatus(id, status) {
-      const { error } = await _supabase.from('consignments').update({ settlement_status: status }).eq('id', id);
-      if (error) alert('更新失敗：' + error.message);
-      else fetchConsignments();
     }
 
     async function deleteConsignment(id) {
@@ -2885,7 +2921,7 @@ window.onload = async function () {
     let _cpProducts = null;
     async function loadConsignPickers() {
       if (_cpProducts) return;
-      const { data, error } = await _supabase.from('shop_products').select('id,name,price,isbn,product_type').order('name');
+      const { data, error } = await _supabase.from('shop_products').select('id,name,price,isbn,product_type,category').order('name');
       if (error || !data) return;
       _cpProducts = data;
       fillProductPickers(data, document.getElementById('c-book-picker'), document.getElementById('c-merch-picker'), false);
@@ -2895,7 +2931,7 @@ window.onload = async function () {
       const p = (_cpProducts || []).find(x => x.id === id); if (!p) return;
       const blank = [...document.querySelectorAll('#consign-items-container .consign-item-row')].find(r => !r.querySelector('.c-item-name').value.trim());
       if (blank) blank.remove();
-      addConsignItemRow({ category: isMerchProduct(p) ? '文創' : '書籍', name: p.name, isbn: p.isbn || '', price: Number(p.price) || 0, qty: 1 });
+      addConsignItemRow({ category: isMerchProduct(p) ? '文創' : '書籍', name: p.name, isbn: p.isbn || '', price: Number(p.price) || 0, qty: 1, product_id: p.id });
     }
 
     function pickManualProduct(sel) {
