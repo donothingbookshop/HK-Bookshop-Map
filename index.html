@@ -660,11 +660,12 @@
             <div class="rounded-xl p-4" style="background:var(--paper);border:1px solid var(--line)">
               <h4 class="font-bold text-sm" style="color:var(--ink)">我想領用時光</h4>
               <p class="text-sm mt-1 leading-7" id="rrt-su-take" style="color:var(--muted-ink);white-space:pre-line">全日制學生、正在尋找方向的年輕人，或者當下身心疲倦、想要一個安靜角落的朋友：
-預約閱書室時，喺備註填寫「領用待用時光」就可以免費享用 2 小時，全憑信任，不作審核與提問。
+預約閱書室時，喺方案選擇「領用待用時光」，即可申請免費享用 2 小時（名額及時段由店長確認），全憑信任，不作審核與提問。
 離開前歡迎喺小卡背面留低幾句，讓這份心意悄悄回流。</p>
             </div>
           </div>
         </div>
+        <p id="rr-su-available" class="text-xs" style="color:var(--muted-ink)" aria-live="polite">待用名額載入中…</p>
         <div class="rr-card" id="rrb-wrap">
           <div class="flex flex-wrap items-end justify-between gap-2"><div><h3 class="font-bold text-lg" style="color:var(--ink)">🌟 今期在架精選</h3><p class="text-xs" style="color:var(--muted-ink)">店長本期擺出嚟嘅書，僅供室內閱覽，不設外借。</p></div><button class="rr-btn-ghost" onclick="rrbToggleCat()" id="rrb-cat-btn">📖 睇完整藏書目錄</button></div>
           <div id="rrb-feat" class="flex gap-3 overflow-x-auto mt-3 pb-2" style="scroll-snap-type:x mandatory"></div>
@@ -701,11 +702,12 @@
               <label class="text-xs" style="color:var(--muted-ink)">開始時間<select id="rr-req-hour" class="rr-input"></select></label>
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <label class="text-xs" style="color:var(--muted-ink)">方案<select id="rr-plan" class="rr-input" onchange="rrUpdatePrice()"><option value="時鐘計">時鐘計 $20/小時</option><option value="1-Day Pass">1-Day Pass $50</option><option value="1-Month Pass（購買）">購買 1-Month Pass $160</option><option value="聯乘 1-Day Pass">聯乘 1-Day Pass $80</option><option value="使用已有 Pass">使用已有 Pass</option></select></label>
+              <label class="text-xs" style="color:var(--muted-ink)">方案<select id="rr-plan" class="rr-input" onchange="rrUpdatePrice()"><option value="時鐘計">時鐘計 $20/小時</option><option value="1-Day Pass">1-Day Pass $50</option><option value="1-Month Pass（購買）">購買 1-Month Pass $160</option><option value="聯乘 1-Day Pass">聯乘 1-Day Pass $80</option><option value="使用已有 Pass">使用已有 Pass</option><option value="領用待用時光" disabled>🌱 領用待用時光（名額載入中）</option></select></label>
               <label class="text-xs" style="color:var(--muted-ink)">時數<select id="rr-hours-n" class="rr-input" onchange="rrUpdatePrice()"></select></label>
               <label class="text-xs" style="color:var(--muted-ink)">人數<select id="rr-people" class="rr-input" onchange="rrUpdatePrice()"></select></label>
               <label class="text-xs" id="rr-pass-wrap" style="color:var(--muted-ink);display:none">通行證編號<input id="rr-pass" class="rr-input" maxlength="40"></label>
             </div>
+            <p id="rr-su-plan-note" class="text-xs" style="color:var(--muted-ink)" aria-live="polite"></p>
             <input id="rr-name" class="rr-input" placeholder="姓名 *" required maxlength="100">
             <input id="rr-phone" class="rr-input" placeholder="電話 / WhatsApp *" required maxlength="50">
             <input id="rr-email" type="email" class="rr-input" placeholder="電郵（選填）" maxlength="255">
@@ -2786,14 +2788,23 @@
   </script>
 <script>
 const RR_PRICES=[20,50,160,80];
+let rrSuState=null;
+function rrSuCount(su){const n=su?.available??2;return typeof n==='number'&&Number.isSafeInteger(n)&&n>=0?n:0;}
+function rrSuConfigure(su,failed=false){rrSuState=failed?null:{enabled:su?.enabled!==false,available:rrSuCount(su)};rrSuRefresh();}
+function rrSuRefresh(){const o=document.querySelector('#rr-plan option[value="領用待用時光"]');const hs=document.getElementById('rr-hours-n');const enough=rrIsReq||!hs.options.length||Array.from(hs.options).some(x=>x.value==='2');
+ const active=rrSuState?.enabled&&rrSuState.available>0;
+ o.disabled=!active||!enough;o.style.color=o.disabled?'var(--faint)':'';
+ o.textContent=!rrSuState?'🌱 領用待用時光（暫未能讀取名額）':!rrSuState.enabled?'🌱 領用待用時光（暫停領用）':!rrSuState.available?'🌱 領用待用時光（本期額滿）':!enough?'🌱 領用待用時光（此時段不足 2 小時）':`🌱 領用待用時光（餘 ${rrSuState.available} 份・2 小時）`;
+ document.getElementById('rr-su-available').textContent=!rrSuState?'暫未能讀取待用名額，請稍後再試或聯絡店長。':!rrSuState.enabled?'待用時光暫停領用。':rrSuState.available?`🌱 目前可申請 ${rrSuState.available} 份待用時光，安排以店長確認為準。`:'⚪ 本期待用名額已額滿，歡迎認購接力。';}
+
 let rrMonth=new Date();rrMonth.setDate(1);let rrAvail=[];let rrSel={date:null,hour:null};let rrIsReq=false;let rrLoaded=false;
 const rrPad=n=>String(n).padStart(2,'0');const rrFmt=d=>d.getFullYear()+'-'+rrPad(d.getMonth()+1)+'-'+rrPad(d.getDate());
-async function rrtApply(){try{const {data}=await _supabase.from('payment_settings').select('instructions').eq('id','reading_room').maybeSingle();if(!data||!data.instructions)return;const c=JSON.parse(data.instructions);const esc=t=>String(t||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+async function rrtApply(){try{const {data,error}=await _supabase.from('payment_settings').select('instructions').eq('id','reading_room').maybeSingle();if(error)throw error;if(!data||!data.instructions){rrSuConfigure({});return;}const c=JSON.parse(data.instructions);rrSuConfigure(c.suspended);const esc=t=>String(t||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 if(c.badge)document.getElementById('rrt-badge').textContent=c.badge;if(c.intro)document.getElementById('rrt-intro').textContent=c.intro;if(c.note)document.getElementById('rrt-note').textContent=c.note;
 if(c.exchange){const ex=document.getElementById('rr-book-exchange');if(ex){ex.style.display=c.exchange.enabled===false?'none':'';const b=document.getElementById('rrt-ex-badge'),t=document.getElementById('rrt-ex-title'),bd=document.getElementById('rrt-ex-body'),nt=document.getElementById('rrt-ex-note');if(b&&c.exchange.badge)b.textContent=c.exchange.badge;if(t&&c.exchange.title)t.textContent=c.exchange.title;if(bd&&c.exchange.body)bd.textContent=c.exchange.body;if(nt){nt.textContent=c.exchange.note||'';nt.style.display=c.exchange.note?'':'none';}}}
-if(c.suspended){const su=document.getElementById('rr-suspended');if(su){su.style.display=c.suspended.enabled===false?'none':'';['badge','title','body','give','take'].forEach(k=>{const el=document.getElementById('rrt-su-'+k);if(el&&c.suspended[k])el.textContent=c.suspended[k];});}}
+if(c.suspended){const su=document.getElementById('rr-suspended');if(su){su.style.display=c.suspended.enabled===false?'none':'';['badge','title','body','give','take'].forEach(k=>{const el=document.getElementById('rrt-su-'+k);if(el&&c.suspended[k])el.textContent=k==='take'?c.suspended[k].replace('喺備註填寫「領用待用時光」就可以免費享用 2 小時','喺方案選擇「領用待用時光」，即可申請免費享用 2 小時（名額及時段由店長確認）'):c.suspended[k];});}}
 const cards=document.querySelectorAll('#rrt-features .rr-card');(c.features||[]).forEach((f,k)=>{const el=cards[k];if(!el||!(f.t||f.d))return;el.innerHTML=`<div class="text-2xl">${esc(f.i)}</div><h3 class="font-bold mt-2" style="color:var(--ink)">${esc(f.t)}</h3><p class="text-sm mt-1" style="color:var(--muted-ink)">${esc(f.d)}</p>`;});
-if(Array.isArray(c.plans)){const pc=document.querySelectorAll('#rrt-plans .rr-card');const opt=document.getElementById('rr-plan').options;const lbl=['時鐘計 $','1-Day Pass $','購買 1-Month Pass $','聯乘 1-Day Pass $'];c.plans.slice(0,4).forEach((p,k)=>{if(typeof p.p==='number'&&p.p>=0){RR_PRICES[k]=p.p;opt[k].textContent=lbl[k]+p.p+(k===0?'/小時':'');}const el=pc[k];if(!el||!p.t)return;const d=p.d||[];el.innerHTML=`<h3 class="font-bold" style="color:var(--ink)">${esc(p.t)}</h3><p class="text-2xl font-bold mt-2" style="color:var(--bookshop)">HK$${esc(RR_PRICES[k])}${p.u?` <span class="text-sm font-normal">${esc(p.u)}</span>`:''}</p>`+(d.length===1?`<p class="text-sm mt-2" style="color:var(--muted-ink)">${esc(d[0])}</p>`:d.length?`<ul class="text-sm mt-2 space-y-1" style="color:var(--muted-ink)">${d.map(x=>`<li>・${esc(x)}</li>`).join('')}</ul>`:'')+(k===3?'<a href="https://www.instagram.com/kongtemp_archive" target="_blank" rel="noopener" class="text-xs underline mt-2 inline-block" style="color:var(--bookshop)">認識臨時庫存 @kongtemp_archive ↗</a>':'');});rrUpdatePrice();}}catch(e){}}
+if(Array.isArray(c.plans)){const pc=document.querySelectorAll('#rrt-plans .rr-card');const opt=document.getElementById('rr-plan').options;const lbl=['時鐘計 $','1-Day Pass $','購買 1-Month Pass $','聯乘 1-Day Pass $'];c.plans.slice(0,4).forEach((p,k)=>{if(typeof p.p==='number'&&p.p>=0){RR_PRICES[k]=p.p;opt[k].textContent=lbl[k]+p.p+(k===0?'/小時':'');}const el=pc[k];if(!el||!p.t)return;const d=p.d||[];el.innerHTML=`<h3 class="font-bold" style="color:var(--ink)">${esc(p.t)}</h3><p class="text-2xl font-bold mt-2" style="color:var(--bookshop)">HK$${esc(RR_PRICES[k])}${p.u?` <span class="text-sm font-normal">${esc(p.u)}</span>`:''}</p>`+(d.length===1?`<p class="text-sm mt-2" style="color:var(--muted-ink)">${esc(d[0])}</p>`:d.length?`<ul class="text-sm mt-2 space-y-1" style="color:var(--muted-ink)">${d.map(x=>`<li>・${esc(x)}</li>`).join('')}</ul>`:'')+(k===3?'<a href="https://www.instagram.com/kongtemp_archive" target="_blank" rel="noopener" class="text-xs underline mt-2 inline-block" style="color:var(--bookshop)">認識臨時庫存 @kongtemp_archive ↗</a>':'');});rrUpdatePrice();}}catch(e){rrSuConfigure(null,true);}}
 function rrSuContact(){const el=document.getElementById('rr-su-contact');if(el&&!el.innerHTML)el.innerHTML=shopContactButtons('你好店長，我想認購「待用閱讀時光」（HK$40 / 份）。\n認購份數：\n想留低嘅說話：','認購待用閱讀時光');}
 function rrInit(){rrSuContact();rrtApply();rrbLoad();if(!rrLoaded){rrLoaded=true;const h=document.getElementById('rr-req-hour');for(let i=9;i<=22;i++)h.innerHTML+=`<option value="${i}">${rrPad(i)}:00</option>`;}rrLoad();}
 function rrShiftMonth(n){rrMonth.setMonth(rrMonth.getMonth()+n);rrLoad();}
@@ -2821,7 +2832,13 @@ function rrOpenForm(isReq){rrIsReq=isReq;const f=document.getElementById('rr-for
  const ps=document.getElementById('rr-people');ps.innerHTML='';for(let i=1;i<=Math.max(1,maxP);i++)ps.innerHTML+=`<option value="${i}">${i} 位</option>`;
  hs.onchange=()=>{if(!rrIsReq){let mp=3;for(let h=rrSel.hour;h<rrSel.hour+ +hs.value;h++)mp=Math.min(mp,rrLeft(rrSel.date,h));const cur=+ps.value;ps.innerHTML='';for(let i=1;i<=mp;i++)ps.innerHTML+=`<option value="${i}" ${i===cur?'selected':''}>${i} 位</option>`;}rrUpdatePrice();};
  rrUpdatePrice();f.scrollIntoView({behavior:'smooth',block:'center'});}
-function rrUpdatePrice(){const plan=document.getElementById('rr-plan').value;const h=+document.getElementById('rr-hours-n').value||1;const p=+document.getElementById('rr-people').value||1;
+function rrUpdatePrice(){rrSuRefresh();const plan=document.getElementById('rr-plan').value;
+ const su=plan==='領用待用時光';const hs=document.getElementById('rr-hours-n'),ps=document.getElementById('rr-people'),pay=document.getElementById('rr-pay');
+ hs.disabled=su;ps.disabled=su;pay.disabled=su;
+ if(su){hs.value='2';ps.value='1';if(!pay.querySelector('option[value="待用時光（無需付款）"]'))pay.add(new Option('待用時光（無需付款）','待用時光（無需付款）'));pay.value='待用時光（無需付款）';}
+ else {const o=pay.querySelector('option[value="待用時光（無需付款）"]');if(o){o.remove();pay.selectedIndex=0;}}
+ document.getElementById('rr-su-plan-note').textContent=su?'每份供 1 位讀者申請 2 小時，無需付款或在備註重複填寫。名額及時段須由店長確認；提交不會自動保留名額。':'';
+const h=+document.getElementById('rr-hours-n').value||1;const p=+document.getElementById('rr-people').value||1;
  document.getElementById('rr-pass-wrap').style.display=plan==='使用已有 Pass'?'block':'none';
  let amt=0;if(plan==='時鐘計')amt=RR_PRICES[0]*h*p;else if(plan==='1-Day Pass')amt=RR_PRICES[1]*p;else if(plan==='聯乘 1-Day Pass')amt=RR_PRICES[3]*p;else if(plan.startsWith('1-Month'))amt=RR_PRICES[2];
  document.getElementById('rr-amount').textContent=amt;}
@@ -2855,13 +2872,14 @@ function rrCalLinks(date,hour,hours){const d=date.replace(/-/g,''),p=n=>String(n
  const u=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));
  return `<div class="flex flex-wrap gap-2 mt-3"><a class="rr-btn-ghost" target="_blank" rel="noopener" href="${g}">📅 加入 Google 日曆</a><a class="rr-btn-ghost" href="${u}" download="reading-room.ics">📱 加入手機日曆（.ics）</a></div>`;}
 async function rrSubmit(e){e.preventDefault();const plan=document.getElementById('rr-plan').value;const hours=+document.getElementById('rr-hours-n').value;
+ if(plan==='領用待用時光'){await rrtApply();rrSuRefresh();if(document.querySelector('#rr-plan option[value="領用待用時光"]').disabled){alert('待用名額已額滿、暫未能確認，或此時段不足 2 小時，請重新選擇或聯絡店長。');return;}if(hours!==2||+document.getElementById('rr-people').value!==1){alert('每份待用時光只供 1 位讀者申請 2 小時。');return;}}
  if((plan==='1-Day Pass'||plan==='聯乘 1-Day Pass')&&hours>4){alert(plan+' 每日最多 4 小時');return;}
  if(plan==='使用已有 Pass'&&!document.getElementById('rr-pass').value.trim()){alert('請輸入通行證編號');return;}
  const date=rrIsReq?document.getElementById('rr-req-date').value:rrSel.date;const hour=rrIsReq?+document.getElementById('rr-req-hour').value:rrSel.hour;
  if(!date){alert('請選擇日期');return;}
  const row={name:document.getElementById('rr-name').value.trim(),phone:document.getElementById('rr-phone').value.trim(),email:document.getElementById('rr-email').value.trim()||null,
-  booking_date:date,start_hour:hour,hours,people:+document.getElementById('rr-people').value,plan,pass_code:document.getElementById('rr-pass').value.trim()||null,
-  is_request:rrIsReq,payment_method:document.getElementById('rr-pay').value,amount:+document.getElementById('rr-amount').textContent,notes:document.getElementById('rr-notes').value.trim()||null,status:'待確認'};
+  booking_date:date,start_hour:hour,hours,people:+document.getElementById('rr-people').value,plan,pass_code:plan==='領用待用時光'?null:document.getElementById('rr-pass').value.trim()||null,
+  is_request:rrIsReq,payment_method:plan==='領用待用時光'?'待用時光（無需付款）':document.getElementById('rr-pay').value,amount:plan==='領用待用時光'?0:+document.getElementById('rr-amount').textContent,notes:document.getElementById('rr-notes').value.trim()||null,status:'待確認'};
  const {error}=await _supabase.from('reading_room_bookings').insert(row);
  if(error){alert('送出失敗：'+error.message);return;}
  document.getElementById('rr-form').classList.add('hidden');const d=document.getElementById('rr-done');d.classList.remove('hidden');
