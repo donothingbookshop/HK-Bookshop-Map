@@ -441,7 +441,7 @@
             <h3 class="text-base font-bold text-ink">✉️ 讀書之外：店長的郵票小世界</h3>
             <p class="text-xs text-muted-ink mt-1 leading-relaxed">這裏是店長的個人郵票與明信片藏竇。挑選一些喜歡的舊物與同好分享，歡迎隨意逛逛。</p>
           </div>
-          <a class="stamp-btn" href="https://keepsake-postcard-albums.lovable.app/" target="_blank" rel="noopener">參觀紙上郵箋 ↗</a>
+          <a class="stamp-btn" href="https://preview--keepsake-postcard-albums.lovable.app/" target="_blank" rel="noopener">參觀紙上郵箋 ↗</a>
         </div>
       </aside>
 
@@ -607,6 +607,11 @@
         .rr-hour.sel{background:var(--primary);color:var(--primary-contrast);border-color:var(--primary)}
         .rr-input{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface);color:var(--ink);font-size:14px}
         .rr-btn{background:var(--primary);color:var(--primary-contrast);border-radius:10px;padding:10px 16px;font-weight:600;font-size:14px}
+        .shop-contact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+        .shop-contact a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:12px;font-weight:700;text-align:center}
+        .shop-contact a:hover{border-color:var(--bookshop)}
+        .shop-contact a[data-contact="whatsapp"]{background:var(--eco);border-color:var(--eco);color:var(--primary-contrast)}
+        .shop-contact-msg{grid-column:1/-1;font-size:11px;font-weight:700;color:var(--eco)}
         .rr-btn-ghost{background:transparent;color:var(--primary);border:1px solid var(--primary);border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px}
       </style>
       <div class="space-y-6">
@@ -627,6 +632,38 @@
           <div class="rr-card"><h3 class="font-bold" style="color:var(--ink)">🎟️ 1-Day Pass 單日漫讀證</h3><p class="text-2xl font-bold mt-2" style="color:var(--bookshop)">HK$50</p><ul class="text-sm mt-2 space-y-1" style="color:var(--muted-ink)"><li>・當日最多 4 小時</li><li>・室內藏書自由翻閱</li></ul></div>
           <div class="rr-card"><h3 class="font-bold" style="color:var(--ink)">🎫 1-Month Pass 月度漫步證</h3><p class="text-2xl font-bold mt-2" style="color:var(--bookshop)">HK$160 <span class="text-sm font-normal">/ 10 小時</span></p><ul class="text-sm mt-2 space-y-1" style="color:var(--muted-ink)"><li>・首次使用起 60 日內用完</li><li>・每次按實際時數扣減</li><li>・優先預約時段</li><li>・購書專屬折扣</li><li>・店長每月推薦書籍展示分享</li></ul></div>
           <div class="rr-card" style="border:2px dashed var(--bookshop-line)"><h3 class="font-bold" style="color:var(--ink)">🤝 聯乘 1-Day Pass 雙館漫讀證</h3><p class="text-2xl font-bold mt-2" style="color:var(--bookshop)">HK$80</p><ul class="text-sm mt-2 space-y-1" style="color:var(--muted-ink)"><li>・同日通行閱書室及臨時庫存</li><li>・自由翻閱本地社區刊物</li><li>・每處最多 4 小時</li></ul><a href="https://www.instagram.com/kongtemp_archive" target="_blank" rel="noopener" class="text-xs underline mt-2 inline-block" style="color:var(--bookshop)">認識臨時庫存 @kongtemp_archive ↗</a></div>
+        </div>
+        <div class="rr-card" id="rr-book-exchange" style="background:var(--bookshop-soft);border:1px dashed var(--bookshop-line)">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rr-badge" id="rrt-ex-badge">📖 漂書換讀券・好書流轉</span>
+            <h3 class="font-bold text-base" id="rrt-ex-title" style="color:var(--ink)">帶好書來，換一段安靜漫讀時光</h3>
+          </div>
+          <p class="text-sm mt-2 leading-7" id="rrt-ex-body" style="color:var(--muted-ink);white-space:pre-line">到訪閱書室時，歡迎帶上 <strong style="color:var(--ink)">2 本</strong>你在家讀過、珍愛但讀完的好書。經店長檢閱合適，即可換領 <strong style="color:var(--bookshop)">HK$10 閱書室抵用券</strong> 1 張（可於下次到訪或購書時使用）。</p>
+          <p class="text-xs mt-2 leading-6" id="rrt-ex-note" style="color:var(--faint);white-space:pre-line">💡 歡迎文學小說、散文哲思、在地文化、藝術攝影等；教科書、八卦雜誌及破損發霉書籍暫不接收，店長保留最終挑選權。</p>
+        </div>
+        <div class="rr-card" id="rr-suspended" style="border:1px dashed var(--eco-line)">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rr-badge" id="rrt-su-badge" style="background:var(--eco-soft);color:var(--eco);border-color:var(--eco-line)">🌱 待用閱讀時光</span>
+            <h3 class="font-bold text-base" id="rrt-su-title" style="color:var(--ink)">把安靜留給下一位讀者</h3>
+          </div>
+          <p class="text-sm mt-2 leading-7" id="rrt-su-body" style="color:var(--muted-ink);white-space:pre-line">源自「待用咖啡」的概念：你認購的一份心意，會變成另一位年輕人或疲倦讀者的安靜時光。
+首期由店長先提供 2 份待用名額，每份 2 小時，額滿即止。歡迎讀者認購接力，把安靜留給下一位朋友。
+待用名額視乎認購情況而定，領用前由店長確認安排。</p>
+          <div class="grid md:grid-cols-2 gap-4 mt-4">
+            <div class="rounded-xl p-4" style="background:var(--paper);border:1px solid var(--line)">
+              <h4 class="font-bold text-sm" style="color:var(--ink)">我想認購支持</h4>
+              <p class="text-sm mt-1 leading-7" id="rrt-su-give" style="color:var(--muted-ink);white-space:pre-line">HK$40 / 份，資助一位讀者 2 小時漫讀時光。
+認購時歡迎留下一句叮嚀或推薦書名，店長會代筆寫在小卡上，轉交下一位讀者。</p>
+              <p class="text-xs font-bold mt-3 mb-1.5" style="color:var(--ink)">聯絡店長認購：</p>
+              <div id="rr-su-contact" class="shop-contact"></div>
+            </div>
+            <div class="rounded-xl p-4" style="background:var(--paper);border:1px solid var(--line)">
+              <h4 class="font-bold text-sm" style="color:var(--ink)">我想領用時光</h4>
+              <p class="text-sm mt-1 leading-7" id="rrt-su-take" style="color:var(--muted-ink);white-space:pre-line">全日制學生、正在尋找方向的年輕人，或者當下身心疲倦、想要一個安靜角落的朋友：
+預約閱書室時，喺備註填寫「領用待用時光」就可以免費享用 2 小時，全憑信任，不作審核與提問。
+離開前歡迎喺小卡背面留低幾句，讓這份心意悄悄回流。</p>
+            </div>
+          </div>
         </div>
         <div class="rr-card" id="rrb-wrap">
           <div class="flex flex-wrap items-end justify-between gap-2"><div><h3 class="font-bold text-lg" style="color:var(--ink)">🌟 今期在架精選</h3><p class="text-xs" style="color:var(--muted-ink)">店長本期擺出嚟嘅書，僅供室內閱覽，不設外借。</p></div><button class="rr-btn-ghost" onclick="rrbToggleCat()" id="rrb-cat-btn">📖 睇完整藏書目錄</button></div>
@@ -887,7 +924,7 @@
           <i class="fa-solid fa-check"></i>
         </div>
         <h3 class="text-lg font-bold text-ink">訂單已收到！</h3>
-        <p class="text-xs text-muted-ink mt-0.5">店主會盡快以電話／WhatsApp 聯絡你。</p>
+        <p class="text-xs text-muted-ink mt-0.5">店主會盡快以電話／WhatsApp 聯絡你，你亦可以用下面任何一個方法主動聯絡。</p>
       </div>
 
       <div id="payment-details-box" class="bg-paper p-4 rounded-xl border border-line text-xs space-y-3 mb-4">
@@ -898,7 +935,8 @@
         <p>提交訂單不代表已完成購買。店主會先確認庫存，再聯絡你安排付款及交收；請暫時毋須付款。</p>
       </div>
 
-      <a id="order-wa-btn" href="#" target="_blank" rel="noopener" class="w-full mb-2 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5" style="background:var(--eco);color:var(--primary-contrast)"><i class="fa-brands fa-whatsapp text-base"></i> 一鍵 WhatsApp 店長確認</a>
+      <p class="text-[11px] font-bold text-ink mb-1.5">想快啲確認？揀一個方法聯絡店長：</p>
+      <div id="order-contact-btns" class="shop-contact mb-3"></div>
       <button onclick="closePaymentModal()" class="w-full bg-primary hover:bg-primary text-primary-contrast py-2.5 rounded-xl text-xs font-bold transition">
         我知道了，關閉視窗
       </button>
@@ -2534,7 +2572,7 @@
 
         const qtySum = cart.reduce((a, b) => a + Number(b.qty || 0), 0);
         const waText = `你好店長，我剛在網站下了訂單 ${currentOrderId ? '#' + currentOrderId : ''}（共 ${qtySum} 件，HK$ ${Number(totalPrice).toFixed(2)}），想確認庫存與付款安排！`;
-        document.getElementById('order-wa-btn').href = 'https://wa.me/85294927525?text=' + encodeURIComponent(waText);
+        document.getElementById('order-contact-btns').innerHTML = shopContactButtons(waText, '訂單確認' + (currentOrderId ? ' #' + currentOrderId : ''));
         showPaymentModal(payMethod, totalPrice);
 
         cart = [];
@@ -2546,6 +2584,27 @@
         console.error("提交異常：", err);
         alert("提交訂單時發生系統錯誤，請檢查網路連線或資料庫權限。");
       }
+    }
+
+    const SHOP_CONTACT = { phone: '85294927525', instagram: 'donothing_bookshop', email: 'donothing.bookshop@gmail.com' };
+    function shopContactLinks(text, subject) {
+      const t = String(text || ''), c = SHOP_CONTACT;
+      return [
+        { key: 'whatsapp', label: 'WhatsApp', icon: 'fa-brands fa-whatsapp', copy: false, url: 'https://wa.me/' + c.phone + '?text=' + encodeURIComponent(t) },
+        { key: 'signal', label: 'Signal', icon: 'fa-solid fa-comment-dots', copy: true, url: 'https://signal.me/#p/+' + c.phone },
+        { key: 'instagram', label: 'Instagram 私訊', icon: 'fa-brands fa-instagram', copy: true, url: 'https://ig.me/m/' + c.instagram },
+        { key: 'email', label: '電郵', icon: 'fa-solid fa-envelope', copy: false, url: 'mailto:' + c.email + '?subject=' + encodeURIComponent(String(subject || '')) + '&body=' + encodeURIComponent(t) },
+      ];
+    }
+    function shopContactButtons(text, subject) {
+      const a = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      return shopContactLinks(text, subject).map(l => `<a href="${a(l.url)}" target="_blank" rel="noopener" data-contact="${l.key}"${l.copy ? ` data-copy="${a(text)}" onclick="shopContactCopy(this)"` : ''}><i class="${l.icon}"></i> ${l.label}</a>`).join('')
+        + '<p class="shop-contact-msg" role="status" hidden>✅ 已複製訊息，開啟後貼上就可以發送</p>';
+    }
+    function shopContactCopy(el) {
+      const msg = el.parentElement.querySelector('.shop-contact-msg');
+      const done = () => { if (msg) msg.hidden = false; };
+      try { navigator.clipboard.writeText(el.dataset.copy || '').then(done, () => {}); } catch (e) {}
     }
 
     function showPaymentModal(method, amount) {
@@ -2731,9 +2790,12 @@ let rrMonth=new Date();rrMonth.setDate(1);let rrAvail=[];let rrSel={date:null,ho
 const rrPad=n=>String(n).padStart(2,'0');const rrFmt=d=>d.getFullYear()+'-'+rrPad(d.getMonth()+1)+'-'+rrPad(d.getDate());
 async function rrtApply(){try{const {data}=await _supabase.from('payment_settings').select('instructions').eq('id','reading_room').maybeSingle();if(!data||!data.instructions)return;const c=JSON.parse(data.instructions);const esc=t=>String(t||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 if(c.badge)document.getElementById('rrt-badge').textContent=c.badge;if(c.intro)document.getElementById('rrt-intro').textContent=c.intro;if(c.note)document.getElementById('rrt-note').textContent=c.note;
+if(c.exchange){const ex=document.getElementById('rr-book-exchange');if(ex){ex.style.display=c.exchange.enabled===false?'none':'';const b=document.getElementById('rrt-ex-badge'),t=document.getElementById('rrt-ex-title'),bd=document.getElementById('rrt-ex-body'),nt=document.getElementById('rrt-ex-note');if(b&&c.exchange.badge)b.textContent=c.exchange.badge;if(t&&c.exchange.title)t.textContent=c.exchange.title;if(bd&&c.exchange.body)bd.textContent=c.exchange.body;if(nt){nt.textContent=c.exchange.note||'';nt.style.display=c.exchange.note?'':'none';}}}
+if(c.suspended){const su=document.getElementById('rr-suspended');if(su){su.style.display=c.suspended.enabled===false?'none':'';['badge','title','body','give','take'].forEach(k=>{const el=document.getElementById('rrt-su-'+k);if(el&&c.suspended[k])el.textContent=c.suspended[k];});}}
 const cards=document.querySelectorAll('#rrt-features .rr-card');(c.features||[]).forEach((f,k)=>{const el=cards[k];if(!el||!(f.t||f.d))return;el.innerHTML=`<div class="text-2xl">${esc(f.i)}</div><h3 class="font-bold mt-2" style="color:var(--ink)">${esc(f.t)}</h3><p class="text-sm mt-1" style="color:var(--muted-ink)">${esc(f.d)}</p>`;});
 if(Array.isArray(c.plans)){const pc=document.querySelectorAll('#rrt-plans .rr-card');const opt=document.getElementById('rr-plan').options;const lbl=['時鐘計 $','1-Day Pass $','購買 1-Month Pass $','聯乘 1-Day Pass $'];c.plans.slice(0,4).forEach((p,k)=>{if(typeof p.p==='number'&&p.p>=0){RR_PRICES[k]=p.p;opt[k].textContent=lbl[k]+p.p+(k===0?'/小時':'');}const el=pc[k];if(!el||!p.t)return;const d=p.d||[];el.innerHTML=`<h3 class="font-bold" style="color:var(--ink)">${esc(p.t)}</h3><p class="text-2xl font-bold mt-2" style="color:var(--bookshop)">HK$${esc(RR_PRICES[k])}${p.u?` <span class="text-sm font-normal">${esc(p.u)}</span>`:''}</p>`+(d.length===1?`<p class="text-sm mt-2" style="color:var(--muted-ink)">${esc(d[0])}</p>`:d.length?`<ul class="text-sm mt-2 space-y-1" style="color:var(--muted-ink)">${d.map(x=>`<li>・${esc(x)}</li>`).join('')}</ul>`:'')+(k===3?'<a href="https://www.instagram.com/kongtemp_archive" target="_blank" rel="noopener" class="text-xs underline mt-2 inline-block" style="color:var(--bookshop)">認識臨時庫存 @kongtemp_archive ↗</a>':'');});rrUpdatePrice();}}catch(e){}}
-function rrInit(){rrtApply();rrbLoad();if(!rrLoaded){rrLoaded=true;const h=document.getElementById('rr-req-hour');for(let i=9;i<=22;i++)h.innerHTML+=`<option value="${i}">${rrPad(i)}:00</option>`;}rrLoad();}
+function rrSuContact(){const el=document.getElementById('rr-su-contact');if(el&&!el.innerHTML)el.innerHTML=shopContactButtons('你好店長，我想認購「待用閱讀時光」（HK$40 / 份）。\n認購份數：\n想留低嘅說話：','認購待用閱讀時光');}
+function rrInit(){rrSuContact();rrtApply();rrbLoad();if(!rrLoaded){rrLoaded=true;const h=document.getElementById('rr-req-hour');for(let i=9;i<=22;i++)h.innerHTML+=`<option value="${i}">${rrPad(i)}:00</option>`;}rrLoad();}
 function rrShiftMonth(n){rrMonth.setMonth(rrMonth.getMonth()+n);rrLoad();}
 async function rrLoad(){const y=rrMonth.getFullYear(),m=rrMonth.getMonth();document.getElementById('rr-month-label').textContent=`${y} 年 ${m+1} 月`;
  const {data}=await _supabase.rpc('reading_room_availability',{_from:rrFmt(new Date(y,m,1)),_to:rrFmt(new Date(y,m+1,0))});rrAvail=data||[];rrRenderCal();}
