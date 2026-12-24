@@ -877,7 +877,7 @@
       </style>
       <div class="mb-6">
         <h2 class="text-2xl font-bold mb-2" style="border-left:3px solid var(--bookshop);padding-left:12px">📓 城市漫步手帳</h2>
-        <p class="text-muted-ink text-sm">走訪書店時按「蓋上漫步印章」，收集你的城市足跡。免註冊，資料只儲存在你自己的手機或電腦。</p>
+        <p class="text-muted-ink text-sm">走訪書店時按「蓋上漫步印章」，收集你的城市足跡；只有開放蓋章的書店會顯示空白印章格，原有印章會保留。免註冊，資料只儲存在你自己的手機或電腦。</p>
       </div>
       <div class="grid grid-cols-3 gap-3 mb-4">
         <div class="pp-stat"><b id="pp-count">0</b><span class="text-xs text-muted-ink">已走訪書店</span></div>
@@ -1395,14 +1395,22 @@
       if (r.includes('新界')) return 'var(--eco)';
       return 'var(--bookshop)';
     }
+    function ppCanStamp(shop) {
+      return !!shop && shop.stamp_enabled !== false && shop.status !== 'closed' && shop.region !== '已結業書店';
+    }
+    function ppPassportShops(stamps) {
+      return allBookshops.filter(b => ppCanStamp(b) || stamps[String(b.id)]);
+    }
     function ppButton(id) {
       const s = ppLoad().stamps[String(id)];
+      if (!s && !ppCanStamp(allBookshops.find(b => String(b.id) === String(id)))) return '';
       return s ? `<button type="button" class="stamp-btn done" onclick="event.stopPropagation();switchTab('passport')">✓ 已於 ${escapeShop(s.date)} 蓋章</button>`
                : `<button type="button" class="stamp-btn" onclick="event.stopPropagation();ppStamp('${escapeShop(id)}', this)">💮 蓋上漫步印章</button>`;
     }
     function ppStamp(id, btn) {
       const d = ppLoad(); const shop = allBookshops.find(b => String(b.id) === String(id));
       if (d.stamps[id]) return;
+      if (!ppCanStamp(shop)) { ppToast('此書店目前不開放蓋章。'); return; }
       d.stamps[id] = {date: ppToday(), ts: Date.now(), note: '', farewell: shop?.status === 'closing_soon'};
       ppSave(d);
       const n = Object.keys(d.stamps).length;
@@ -1417,12 +1425,15 @@
     }
     function ppTitle(n) { return n >= 16 ? '文化行者' : n >= 9 ? '城中知書人' : n >= 4 ? '巷弄漫步者' : n >= 1 ? '初行書客' : '尚未出發'; }
     function ppTrailsDone(stamps) {
-      return Object.values(TRAILS).filter(t => { const ids = (t.stops || []).map(s => String(s.id)); return ids.length && ids.every(i => stamps[i]); });
+      return Object.values(TRAILS).filter(t => {
+        const ids = (t.stops || []).map(s => String(s.id)).filter(id => ppCanStamp(allBookshops.find(b => String(b.id) === id)));
+        return ids.length > 0 && ids.every(id => stamps[id]);
+      });
     }
     function ppSetView(v) { ppView = v; ppRender(); }
     function ppRender() {
       const d = ppLoad(), stamps = d.stamps;
-      const shops = allBookshops.filter(b => b.status !== 'closed' || stamps[String(b.id)]);
+      const shops = ppPassportShops(stamps);
       const visited = shops.filter(b => stamps[String(b.id)]);
       const regions = new Set(visited.map(b => b.region));
       const trails = ppTrailsDone(stamps);
@@ -1432,7 +1443,7 @@
       document.getElementById('pp-title').textContent = ppTitle(visited.length);
       const badges = trails.map(t => `🏅 ${escapeShop(t.name)} 走破`);
       if (visited.some(b => stamps[String(b.id)].farewell)) badges.push('🕯️ 惜別留念');
-      document.getElementById('pp-badges').innerHTML = badges.map(b => `<span class="text-xs border border-bookshop-line bg-bookshop-soft text-bookshop px-2 py-0.5 rounded-full">${b}</span>`).join('') || '<span class="text-xs text-faint">走完一條散步路線即可解鎖走破徽章</span>';
+      document.getElementById('pp-badges').innerHTML = badges.map(b => `<span class="text-xs border border-bookshop-line bg-bookshop-soft text-bookshop px-2 py-0.5 rounded-full">${b}</span>`).join('') || '<span class="text-xs text-faint">集齊一條散步路線開放蓋章的書店，即可解鎖走破徽章</span>';
       ['grid','timeline'].forEach(v => document.getElementById('pp-v-' + v).classList.toggle('bg-bookshop-soft', ppView === v));
       const body = document.getElementById('pp-body');
       if (!allBookshops.length) { body.innerHTML = '<p class="text-faint italic">載入書店資料中…</p>'; return; }
