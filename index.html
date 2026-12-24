@@ -666,6 +666,13 @@
           </div>
         </div>
         <p id="rr-su-available" class="text-xs" style="color:var(--muted-ink)" aria-live="polite">待用名額載入中…</p>
+        <div class="rr-card" id="rr-bookshelf" style="background:var(--bookshop-soft);border-color:var(--bookshop-line)">
+          <span class="rr-badge" id="rrt-bs-badge">📚 慢慢書房・閱書室書櫃</span>
+          <h3 class="font-bold text-lg mt-2" id="rrt-bs-title" style="color:var(--ink)">先逛逛書櫃，再來慢慢讀</h3>
+          <p class="text-sm mt-2 leading-7" id="rrt-bs-body" style="color:var(--muted-ink);white-space:pre-line">想知道閱書室有啲咩書？到「慢慢書房」逛逛我們的書櫃，找一本想親手翻閱的書，再為自己留一段安靜時光。</p>
+          <a id="rrt-bs-link" href="https://nook-and-narrative-shelves.lovable.app/" target="_blank" rel="noopener noreferrer" class="rr-btn mt-3 inline-block" style="max-width:100%;overflow-wrap:anywhere">前往慢慢書房逛書櫃 ↗</a>
+          <p class="text-xs mt-3" style="color:var(--muted-ink)">書籍僅供室內閱覽，不設外借；實際在架情況以到訪時為準。</p>
+        </div>
         <div class="rr-card" id="rrb-wrap">
           <div class="flex flex-wrap items-end justify-between gap-2"><div><h3 class="font-bold text-lg" style="color:var(--ink)">🌟 今期在架精選</h3><p class="text-xs" style="color:var(--muted-ink)">店長本期擺出嚟嘅書，僅供室內閱覽，不設外借。</p></div><button class="rr-btn-ghost" onclick="rrbToggleCat()" id="rrb-cat-btn">📖 睇完整藏書目錄</button></div>
           <div id="rrb-feat" class="flex gap-3 overflow-x-auto mt-3 pb-2" style="scroll-snap-type:x mandatory"></div>
@@ -2799,7 +2806,9 @@ function rrSuRefresh(){const o=document.querySelector('#rr-plan option[value="�
 
 let rrMonth=new Date();rrMonth.setDate(1);let rrAvail=[];let rrSel={date:null,hour:null};let rrIsReq=false;let rrLoaded=false;
 const rrPad=n=>String(n).padStart(2,'0');const rrFmt=d=>d.getFullYear()+'-'+rrPad(d.getMonth()+1)+'-'+rrPad(d.getDate());
-async function rrtApply(){try{const {data,error}=await _supabase.from('payment_settings').select('instructions').eq('id','reading_room').maybeSingle();if(error)throw error;if(!data||!data.instructions){rrSuConfigure({});return;}const c=JSON.parse(data.instructions);rrSuConfigure(c.suspended);const esc=t=>String(t||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+function rrBookshelfUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch(e){return null;}}
+function rrBookshelfApply(c){if(!c)return;const card=document.getElementById('rr-bookshelf');card.style.display=c.enabled===false?'none':'';['badge','title','body'].forEach(k=>{if(typeof c[k]==='string')document.getElementById('rrt-bs-'+k).textContent=c[k];});const link=document.getElementById('rrt-bs-link');if(typeof c.button==='string')link.textContent=c.button;if(typeof c.url==='string'){const url=rrBookshelfUrl(c.url);if(url){link.href=url;link.style.display='';}else{link.removeAttribute('href');link.style.display='none';}}}
+async function rrtApply(){try{const {data,error}=await _supabase.from('payment_settings').select('instructions').eq('id','reading_room').maybeSingle();if(error)throw error;if(!data||!data.instructions){rrSuConfigure({});return;}const c=JSON.parse(data.instructions);rrBookshelfApply(c.bookshelf);rrSuConfigure(c.suspended);const esc=t=>String(t||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 if(c.badge)document.getElementById('rrt-badge').textContent=c.badge;if(c.intro)document.getElementById('rrt-intro').textContent=c.intro;if(c.note)document.getElementById('rrt-note').textContent=c.note;
 if(c.exchange){const ex=document.getElementById('rr-book-exchange');if(ex){ex.style.display=c.exchange.enabled===false?'none':'';const b=document.getElementById('rrt-ex-badge'),t=document.getElementById('rrt-ex-title'),bd=document.getElementById('rrt-ex-body'),nt=document.getElementById('rrt-ex-note');if(b&&c.exchange.badge)b.textContent=c.exchange.badge;if(t&&c.exchange.title)t.textContent=c.exchange.title;if(bd&&c.exchange.body)bd.textContent=c.exchange.body;if(nt){nt.textContent=c.exchange.note||'';nt.style.display=c.exchange.note?'':'none';}}}
 if(c.suspended){const su=document.getElementById('rr-suspended');if(su){su.style.display=c.suspended.enabled===false?'none':'';['badge','title','body','give','take'].forEach(k=>{const el=document.getElementById('rrt-su-'+k);if(el&&c.suspended[k])el.textContent=k==='take'?c.suspended[k].replace('喺備註填寫「領用待用時光」就可以免費享用 2 小時','喺方案選擇「領用待用時光」，即可申請免費享用 2 小時（名額及時段由店長確認）'):c.suspended[k];});}}
