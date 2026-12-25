@@ -22,10 +22,44 @@ function resetEbookForm() {
 }
 function editEbook(id) {
   const b = ebookRows.find(b => b.id === id); if (!b) return;
+  document.getElementById('eb-cover-file').value = '';
   for (const [field,key] of [['id','id'],['title','title'],['author','author'],['cover','cover_url'],['url','book_url'],['sort','sort_order']]) document.getElementById('eb-'+field).value = b[key] ?? '';
   document.getElementById('eb-active').checked = b.active;
   document.getElementById('eb-form-title').textContent = '編輯電子書推薦';
   document.getElementById('ebook-form').scrollIntoView({block:'start'});
+}
+function ebookCoverSize(width, height) {
+  if (!(width > 0 && height > 0)) throw new Error('無法讀取封面尺寸。');
+  const scale = Math.min(1, 640 / Math.max(width, height));
+  return {width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))};
+}
+async function uploadEbookCover(file) {
+  if (permOf('ebooks') !== 'edit') throw new Error('你只有查看權限。');
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('封面請選 JPG、PNG 或 WebP 圖片。');
+  if (file.size > 10*1024*1024) throw new Error('封面圖片不可超過 10 MB。');
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); }
+  catch (_) { throw new Error('無法讀取圖片，請選另一張封面。'); }
+  let blob;
+  try {
+    const size = ebookCoverSize(bitmap.width,bitmap.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = size.width; canvas.height = size.height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('未能處理封面，請換個瀏覽器再試。');
+    context.fillStyle = '#ffffff'; context.fillRect(0,0,size.width,size.height);
+    context.drawImage(bitmap,0,0,size.width,size.height);
+    for (const quality of [0.8,0.65,0.5]) {
+      blob = await new Promise(resolve => canvas.toBlob(resolve,'image/webp',quality));
+      if (blob && blob.size <= 200*1024) break;
+    }
+    if (!blob || blob.size > 200*1024) throw new Error('未能壓縮封面，請選另一張圖片。');
+  } finally { bitmap.close(); }
+  const ext = blob.type === 'image/webp' ? 'webp' : 'png';
+  const name = `ebooks/upload-${crypto.randomUUID()}.${ext}`;
+  const {error} = await _supabase.storage.from('images').upload(name,blob,{contentType:blob.type,cacheControl:'31536000',upsert:false});
+  if (error) throw new Error('封面上載失敗，請確認編輯權限及網絡後再試。');
+  return EbookCatalog.imageUrl(_supabase.storage.from('images').getPublicUrl(name).data.publicUrl);
 }
 async function saveEbook(event) {
   event.preventDefault();
@@ -37,6 +71,13 @@ async function saveEbook(event) {
     const g = key => document.getElementById('eb-'+key).value.trim();
     const row = {title:g('title'),author:g('author'),cover_url:EbookCatalog.imageUrl(g('cover')),book_url:EbookCatalog.affiliateUrl(g('url')),sort_order:Number(g('sort') || 0),active:document.getElementById('eb-active').checked};
     if (!row.title || !Number.isSafeInteger(row.sort_order)) throw new Error('請填寫書名及有效排序數字。');
+    const file = document.getElementById('eb-cover-file')?.files?.[0];
+    if (file) {
+      msg.textContent = '正在壓縮及上載封面…';
+      row.cover_url = await uploadEbookCover(file);
+      document.getElementById('eb-cover').value = row.cover_url;
+      document.getElementById('eb-cover-file').value = '';
+    }
     const id = g('id');
     const {data,error} = id ? await _supabase.from('ebook_recommendations').update(row).eq('id',Number(id)).select('id') : await _supabase.from('ebook_recommendations').insert(row).select('id');
     if (error || !data?.length) throw new Error('未能儲存，請確認編輯權限後重試。');

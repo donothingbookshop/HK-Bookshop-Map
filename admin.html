@@ -1030,6 +1030,8 @@
             <label class="block">作者<input id="eb-author" maxlength="1000" class="w-full border rounded px-3 py-2"></label>
             <label class="block">3ook 書籍連結<input type="url" id="eb-url" required class="w-full border rounded px-3 py-2"></label>
             <label class="block">封面圖片連結（選填）<input type="url" id="eb-cover" class="w-full border rounded px-3 py-2"></label>
+            <label class="block">上載封面（選填，自動壓縮）<input type="file" id="eb-cover-file" accept="image/jpeg,image/png,image/webp" class="w-full border rounded px-3 py-2"></label>
+            <p class="text-xs">可選 JPG、PNG 或 WebP（最多 10 MB）。儲存時會壓縮成小封面；如有選取圖片，會取代上面的圖片連結。未選圖片則保留原連結。</p>
             <label class="block">排序（數字細排先）<input type="number" step="1" id="eb-sort" value="0" class="w-full border rounded px-3 py-2"></label>
             <label class="block"><input type="checkbox" id="eb-active" checked> 上架顯示</label>
             <div class="flex gap-2"><button id="eb-save" type="submit" class="bg-amber-900 text-white rounded px-3 py-2">儲存電子書</button><button type="button" onclick="resetEbookForm()" class="border rounded px-3 py-2">取消編輯</button></div>

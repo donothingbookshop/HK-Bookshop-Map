@@ -204,6 +204,8 @@
     img.decoding='async';
     const src=img.getAttribute('src')||'';
     if(!RX.test(src)||/\.(gif|svg)(\?|$)/i.test(src)) return;
+    // 電子書封面已在上載時壓縮，直接載入，避免再次請求縮圖服務。
+    if(img.closest('.ebook-card') && /\/images\/ebooks\/[^?]+\.(webp|png)$/.test(src)) return;
     const big=/max-h-96|preview-image/.test(img.className)||img.closest('[role="dialog"],.modal,.lightbox');
     const w=big?1000:480;
     img.dataset.origSrc=src;
