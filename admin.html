@@ -1405,6 +1405,11 @@
           </form>
         </div>
         <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border">
+          <div id="zine-sub-box" class="mb-8">
+            <h2 class="text-lg font-bold text-slate-800 mb-1 border-b pb-2">📮 待審核投稿 <span id="zine-sub-count" class="text-xs font-semibold bg-amber-100 text-amber-900 px-2 py-0.5 rounded ml-1">0</span></h2>
+            <p class="text-xs text-slate-500 mb-3">訪客喺「小誌 Zine」頁面送出嘅報料，只有管理員睇到。核實後撳「帶入新增表單」，檢查完儲存先會上架。</p>
+            <div id="admin-zine-sub-list" class="space-y-3"></div>
+          </div>
           <h2 class="text-lg font-bold text-slate-800 mb-4 border-b pb-2">已錄入小誌空間及書節</h2>
           <div id="admin-zine-list" class="space-y-3"></div>
         </div>
@@ -2197,7 +2202,7 @@ window.onload = async function () {
   fetchProducts();
   fetchEco();
   fetchTheatre();
-  fetchZine();
+  fetchZine(); fetchZineSubmissions();
   fetchVoices();
   fetchTrails();
   fetchCards();
@@ -4365,6 +4370,58 @@ longitude: longitude,
           </div>
         </div>`).join('');
     }
+    // --- 小誌投稿（待審核） ---
+    let adminZineSubs = [], zineFromSubmission = null;
+    const ZINE_SUB_KIND_LABEL = {space:'小誌空間／書店',publisher:'出版社／網店',fair:'藝術書節／活動',work:'Zine 作品推薦',other:'其他'};
+    function zineSubmissionToForm(s) {
+      const kind = ['space','publisher','fair'].includes(s.kind) ? s.kind : 'space';
+      const link = /^https?:\/\/\S+$/i.test(s.link || '') ? s.link : '';
+      const ig = /^https?:\/\/([^\/]*\.)?instagram\.com(\/|$)/i.test(link);
+      return { kind, name: s.name || '', city: kind === 'fair' ? '' : (s.place || ''), period: kind === 'fair' ? (s.place || '') : '', description: s.details || '', website_url: ig ? '' : link, instagram_url: ig ? link : '' };
+    }
+    async function fetchZineSubmissions() {
+      const el = document.getElementById('admin-zine-sub-list'), cnt = document.getElementById('zine-sub-count');
+      const { data, error } = await _supabase.from('zine_submissions').select('*').eq('status','pending').order('created_at', { ascending: false });
+      if (error) { el.innerHTML = `<p class="text-red-700 text-xs">未能載入投稿：${zx(error.message)}</p>`; return; }
+      adminZineSubs = data || []; cnt.textContent = adminZineSubs.length;
+      if (!adminZineSubs.length) { el.innerHTML = `<p class="text-slate-400 italic text-xs">暫時未有新投稿</p>`; return; }
+      const canEdit = permOf('zine') === 'edit';
+      el.innerHTML = adminZineSubs.map(s => {
+        const link = /^https?:\/\/\S+$/i.test(s.link || '') ? s.link : '';
+        return `<div class="border border-amber-200 bg-amber-50/40 p-3 rounded-lg text-xs space-y-1">
+          <div><span class="font-bold text-slate-800">${zx(s.name)}</span><span class="ml-2 bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-semibold">${zx(ZINE_SUB_KIND_LABEL[s.kind] || '其他')}</span><span class="ml-2 text-slate-400">${zx(new Date(s.created_at).toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' }))}</span></div>
+          ${s.place ? `<p class="text-slate-600">📍 ${zx(s.place)}</p>` : ''}
+          <p class="text-slate-700 whitespace-pre-line break-words">${zx(s.details)}</p>
+          ${link ? `<p><a href="${zx(link)}" target="_blank" rel="noopener noreferrer" class="text-amber-900 underline break-all">${zx(link)}</a></p>` : ''}
+          ${s.submitter ? `<p class="text-slate-500">投稿人：${zx(s.submitter)}</p>` : ''}
+          ${canEdit ? `<div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="useZineSubmission(${s.id})" class="bg-amber-900 hover:bg-amber-800 text-white px-3 py-1.5 rounded font-bold">帶入新增表單</button>
+            <button onclick="markZineSubmission(${s.id})" class="bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded">標記已處理</button>
+            <button onclick="deleteZineSubmission(${s.id})" class="bg-red-50 text-red-700 hover:bg-red-100 px-3 py-1.5 rounded">刪除</button>
+          </div>` : ''}
+        </div>`; }).join('');
+    }
+    function useZineSubmission(id) {
+      const s = adminZineSubs.find(x => x.id === id); if (!s) return;
+      resetZineForm();
+      const f = zineSubmissionToForm(s);
+      for (const [k, v] of Object.entries(f)) document.getElementById(zineFields[k]).value = v;
+      zineFromSubmission = id;
+      document.getElementById('zine-form-title').innerText = '由投稿新增（檢查後儲存）';
+      zineKindLabels();
+      document.getElementById('zine-form').scrollIntoView({ behavior: 'smooth' });
+    }
+    async function markZineSubmission(id) {
+      const { error } = await _supabase.from('zine_submissions').update({ status: 'done' }).eq('id', id);
+      if (error) { alert('更新失敗：' + error.message); return; }
+      fetchZineSubmissions();
+    }
+    async function deleteZineSubmission(id) {
+      if (!confirm('確定刪除此投稿？')) return;
+      const { error } = await _supabase.from('zine_submissions').delete().eq('id', id);
+      if (error) { alert('刪除失敗：' + error.message); return; }
+      fetchZineSubmissions();
+    }
     const zineFields = {kind:'z-kind',name:'z-name',name_en:'z-name-en',region:'z-region',city:'z-city',period:'z-period',tags:'z-tags',description:'z-desc',website_url:'z-web',instagram_url:'z-ig',image_url:'z-img'};
     async function saveZine(e) {
       e.preventDefault();
@@ -4376,7 +4433,9 @@ longitude: longitude,
       const id = document.getElementById('z-id').value;
       const { error } = id ? await _supabase.from('zine_entries').update(payload).eq('id', id) : await _supabase.from('zine_entries').insert([payload]);
       if (error) { alert('儲存失敗：' + error.message); return; }
+      const fromSub = zineFromSubmission;
       resetZineForm(); fetchZine();
+      if (fromSub && !id) await markZineSubmission(fromSub);
     }
     function editZine(id) {
       const z = adminZine.find(x => x.id === id); if (!z) return;
@@ -4398,6 +4457,7 @@ longitude: longitude,
     }
     function resetZineForm() {
       document.getElementById('zine-form').reset(); document.getElementById('z-id').value = '';
+      zineFromSubmission = null;
       document.getElementById('z-region-other').classList.add('hidden');
       document.getElementById('zine-form-title').innerText = '新增小誌空間／書節';
       zineKindLabels();

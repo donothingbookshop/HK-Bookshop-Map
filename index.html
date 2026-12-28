@@ -783,6 +783,37 @@
           <span class="bg-bookshop-soft text-bookshop px-2.5 py-1 rounded-full font-semibold">圖文插畫</span>
         </div>
       </div>
+      <div id="zine-ig-banner" class="bg-bookshop-soft border border-bookshop-line rounded-xl p-4 mb-8 flex flex-col md:flex-row md:items-center gap-3">
+        <div class="min-w-0 flex-1">
+          <p class="font-bold text-ink text-sm"><i class="fa-brands fa-instagram mr-1"></i>@all_about_zine</p>
+          <p class="text-xs text-muted-ink mt-1 leading-relaxed">日常記錄 Zine 介紹、印刷筆記同書節現場。歡迎追蹤，或者投稿話我知更多小誌空間、作品同活動。</p>
+        </div>
+        <div class="flex flex-wrap gap-2 shrink-0">
+          <a href="https://www.instagram.com/all_about_zine/" target="_blank" rel="noopener noreferrer" class="border border-bookshop-line bg-surface text-bookshop px-3 py-2 rounded-lg text-xs font-bold transition">追蹤 Instagram ↗</a>
+          <button type="button" onclick="openZineSubmit()" class="bg-primary text-primary-contrast px-3 py-2 rounded-lg text-xs font-bold transition">📮 投稿 Zine 資料／活動</button>
+        </div>
+      </div>
+      <div id="zine-submit-modal" class="hidden fixed inset-0 flex items-center justify-center p-4" style="z-index:3000;background:rgba(30,24,20,.6)" onclick="if(event.target===this)closeZineSubmit()">
+        <div class="bg-surface rounded-2xl max-w-lg w-full max-h-[85dvh] overflow-y-auto relative p-6" role="dialog" aria-modal="true" aria-labelledby="zs-title">
+          <button type="button" onclick="closeZineSubmit()" aria-label="關閉投稿表單" class="absolute top-3 right-3 text-muted-ink text-lg leading-none p-2">✕</button>
+          <h3 id="zs-title" class="text-lg font-bold text-ink pr-8">📮 投稿 Zine 資料／活動</h3>
+          <p class="text-xs text-muted-ink mt-1 mb-4 leading-relaxed">知道邊度有小誌空間、書節活動或者值得推介嘅作品？話我知。所有投稿經店長核實後先會整理上架，唔會即時公開。</p>
+          <form id="zine-submit-form" onsubmit="submitZineTip(event)" class="space-y-3 text-sm">
+            <div><label for="zs-kind" class="block text-xs font-bold mb-1">類型</label>
+              <select id="zs-kind" class="rr-input"><option value="space">小誌空間／書店</option><option value="publisher">出版社／網店</option><option value="fair">藝術書節／活動</option><option value="work">Zine 作品推薦</option><option value="other">其他</option></select></div>
+            <div><label for="zs-name" class="block text-xs font-bold mb-1">名稱 *</label><input id="zs-name" class="rr-input" required maxlength="120" placeholder="空間、活動或作品名稱"></div>
+            <div><label for="zs-place" class="block text-xs font-bold mb-1">地區／日期或地點（選填）</label><input id="zs-place" class="rr-input" maxlength="120" placeholder="例如：深水埗／3 月 15–16 日"></div>
+            <div><label for="zs-link" class="block text-xs font-bold mb-1">IG 或網站連結（選填）</label><input id="zs-link" class="rr-input" maxlength="300" inputmode="url" placeholder="https://"></div>
+            <div><label for="zs-details" class="block text-xs font-bold mb-1">簡介／活動內容 *</label><textarea id="zs-details" class="rr-input" required maxlength="1500" rows="4" placeholder="簡單介紹一下"></textarea></div>
+            <div><label for="zs-submitter" class="block text-xs font-bold mb-1">你的稱呼及聯絡方式（選填）</label><input id="zs-submitter" class="rr-input" maxlength="150" placeholder="方便追問或鳴謝，例如 IG 帳號"></div>
+            <div style="position:absolute;left:-9999px" aria-hidden="true"><label for="zs-hp">請留空</label><input id="zs-hp" tabindex="-1" autocomplete="off"></div>
+            <p class="text-[11px] text-muted-ink">你提供的資料只會用於核實今次投稿，詳情請參閱《<button type="button" onclick="openPolicy('privacy')" class="underline">私隱政策</button>》。</p>
+            <button id="zs-btn" type="submit" class="w-full bg-primary text-primary-contrast font-bold py-2.5 rounded-lg">送出投稿</button>
+            <p id="zs-status" class="text-xs" role="status"></p>
+            <p class="text-xs text-muted-ink">唔想填表？亦歡迎直接 <a href="https://www.instagram.com/all_about_zine/" target="_blank" rel="noopener noreferrer" class="text-bookshop font-bold underline">IG DM @all_about_zine</a>。</p>
+          </form>
+        </div>
+      </div>
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h3 class="text-lg font-bold">📚 紙上造誌：認識小誌的必讀書單</h3>
         <button onclick="openFoldZine()" class="border border-bookshop-line bg-bookshop-soft text-bookshop hover:bg-surface px-3 py-1 rounded-lg text-xs font-semibold transition">✂️ 動手造誌：小誌摺法圖解指南（6 款）</button>
@@ -1541,6 +1572,33 @@
       const { data, error } = await _supabase.from('zine_entries').select('*').order('sort_order').order('id');
       if (error) { document.getElementById('zine-space-list').innerHTML = '<p class="text-faint italic col-span-full">暫時未能載入，請稍後再試。</p>'; return; }
       allZine = data || []; zineLoaded = true; renderZine();
+    }
+    // --- 小誌投稿 ---
+    const ZINE_SUBMIT_KINDS = ['space','publisher','fair','work','other'];
+    function zineSubmissionRow(input) {
+      const t = (v, max) => String(v ?? '').trim().slice(0, max);
+      const kind = ZINE_SUBMIT_KINDS.includes(input.kind) ? input.kind : 'other';
+      const name = t(input.name, 120), details = t(input.details, 1500);
+      const link = String(input.link ?? '').trim();
+      if (!name || !details) return { error: '請填寫名稱同簡介。' };
+      if (link && (link.length > 300 || !/^https?:\/\/\S+$/i.test(link))) return { error: '連結請以 http:// 或 https:// 開頭，或者留空。' };
+      return { row: { kind, name, place: t(input.place, 120) || null, link: link || null, details, submitter: t(input.submitter, 150) || null } };
+    }
+    function openZineSubmit() { const m=document.getElementById('zine-submit-modal'); if(m.parentElement!==document.body) document.body.appendChild(m); document.getElementById('zs-status').textContent=''; m.classList.remove('hidden'); document.getElementById('zs-name').focus(); }
+    function closeZineSubmit() { document.getElementById('zine-submit-modal').classList.add('hidden'); }
+    async function submitZineTip(e) {
+      e.preventDefault();
+      const st = document.getElementById('zs-status'), btn = document.getElementById('zs-btn');
+      const v = id => document.getElementById(id).value;
+      const done = () => { e.target.reset(); st.className='text-xs text-eco'; st.textContent='已收到你的投稿，多謝！店長核實後會整理上架。'; };
+      if (v('zs-hp')) return done();
+      const res = zineSubmissionRow({ kind: v('zs-kind'), name: v('zs-name'), place: v('zs-place'), link: v('zs-link'), details: v('zs-details'), submitter: v('zs-submitter') });
+      if (res.error) { st.className='text-xs text-danger'; st.textContent=res.error; return; }
+      btn.disabled = true; st.className='text-xs text-muted-ink'; st.textContent='送出中…';
+      const { error } = await _supabase.from('zine_submissions').insert(res.row);
+      btn.disabled = false;
+      if (error) { st.className='text-xs text-danger'; st.textContent = /zine_submissions_full/.test(error.message || '') ? '投稿箱暫時滿咗，請直接 IG DM @all_about_zine。' : '送出失敗，請稍後再試，或者直接 IG DM @all_about_zine。'; return; }
+      done();
     }
     function zineCard(z) {
       const tags = (z.tags || '').split(/[,，]/).map(t => t.trim()).filter(Boolean);
