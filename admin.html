@@ -964,6 +964,7 @@
               <label class="block font-bold text-slate-700 mb-1">Facebook</label>
               <input type="url" id="au-fb" class="w-full border rounded px-3 py-2">
             </div>
+            <label class="flex items-center gap-2 font-bold text-slate-700 pt-1"><input type="checkbox" id="au-hidden"> 🙈 隱藏此作者（前台不顯示，移至下方已隱藏清單）</label>
             <div class="flex gap-2 pt-2">
               <button type="submit" class="flex-grow bg-amber-900 hover:bg-amber-800 text-white font-bold py-2 rounded transition">儲存作者</button>
               <button type="button" onclick="resetAuthorForm()" class="bg-slate-200 px-3 py-2 rounded">取消</button>
@@ -1012,6 +1013,7 @@
               <label class="block font-bold text-slate-700 mb-1">Facebook</label>
               <input type="url" id="pub-fb" class="w-full border rounded px-3 py-2">
             </div>
+            <label class="flex items-center gap-2 font-bold text-slate-700 pt-1"><input type="checkbox" id="pub-hidden"> 🙈 隱藏此出版社（前台不顯示，移至下方已隱藏清單）</label>
             <div class="flex gap-2 pt-2">
               <button type="submit" class="flex-grow bg-amber-900 hover:bg-amber-800 text-white font-bold py-2 rounded transition">儲存出版社</button>
               <button type="button" onclick="resetPublisherForm()" class="bg-slate-200 px-3 py-2 rounded">取消</button>
@@ -1218,6 +1220,7 @@
               <label class="block font-bold text-slate-700 mb-1">書籍簡介 / 書評</label>
               <textarea id="p-desc" rows="3" class="w-full border rounded px-3 py-2"></textarea>
             </div>
+            <label class="flex items-center gap-2 font-bold text-slate-700 pt-1"><input type="checkbox" id="p-hidden"> 🙈 隱藏此商品（前台網店與搜尋不顯示，移至下方已隱藏清單）</label>
             <div class="flex gap-2 pt-2">
               <button type="submit" class="flex-grow bg-amber-900 hover:bg-amber-800 text-white font-bold py-2 rounded transition">儲存商品</button>
               <button type="button" onclick="resetProductForm()" class="bg-slate-200 px-3 py-2 rounded">取消</button>
@@ -1995,7 +1998,7 @@ function applyMyPermissions(perms) {
     });
   }
 }
-const RO_WORDS = /新增|儲存|刪除|編輯|確認|上載|更新|保存|移除|改做|標記|帶入|記錄|已回覆|扣|結算|\+|－|−/;
+const RO_WORDS = /新增|儲存|刪除|編輯|確認|上載|更新|保存|移除|改做|標記|帶入|記錄|已回覆|扣|結算|隱藏|重新顯示|\+|－|−/;
 document.addEventListener('click', e => {
   const sec = e.target.closest && e.target.closest('.readonly-sec');
   if (!sec) return;
@@ -3526,22 +3529,69 @@ longitude: longitude,
       return books;
     }
 
+    function splitByHidden(rows) {
+      const list = Array.isArray(rows) ? rows : [];
+      return {
+        visible: list.filter(item => !(item && item.is_hidden)),
+        hidden: list.filter(item => !!(item && item.is_hidden))
+      };
+    }
+
+    function renderSplitAdminList({ container, rows, renderRow, emptyText, emptyVisibleText, emptyHiddenText, countPrefix }) {
+      if (!rows || rows.length === 0) {
+        container.innerHTML = `<p class="text-slate-400 italic">${emptyText}</p>`;
+        return;
+      }
+      const { visible, hidden } = splitByHidden(rows);
+      const vId = countPrefix ? ` id="${countPrefix}-visible-count"` : '';
+      const hId = countPrefix ? ` id="${countPrefix}-hidden-count"` : '';
+      container.innerHTML = `
+        <div data-vis-group="visible" class="space-y-3">
+          <div class="flex items-center justify-between gap-2 text-xs font-bold text-slate-700 bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-1.5">
+            <span>👁️ 顯示中（<span${vId}>${visible.length}</span>）</span>
+            <span class="text-[11px] font-normal text-emerald-800">前台網站正常顯示</span>
+          </div>
+          <div class="space-y-3">${visible.length ? visible.map(renderRow).join('') : `<p class="text-xs text-slate-400 italic py-1">${emptyVisibleText}</p>`}</div>
+        </div>
+        <div data-vis-group="hidden" class="mt-5 pt-4 border-t border-dashed border-slate-300 space-y-3">
+          <div class="flex items-center justify-between gap-2 text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200 rounded-lg px-3 py-1.5">
+            <span>🙈 已隱藏（<span${hId}>${hidden.length}</span>）</span>
+            <span class="text-[11px] font-normal text-slate-500">前台與搜尋不會顯示，資料已保留</span>
+          </div>
+          <div class="space-y-3">${hidden.length ? hidden.map(renderRow).join('') : `<p class="text-xs text-slate-400 italic py-1">${emptyHiddenText}</p>`}</div>
+        </div>
+      `;
+    }
+
     async function fetchAuthors() {
       const { data } = await _supabase.from('authors').select('*').order('sort_order', { ascending: true, nullsFirst: false }).order('id', { ascending: false });
       const el = document.getElementById('admin-author-list');
-      if (!data || data.length === 0) { el.innerHTML = `<p class="text-slate-400 italic">暫無作者資料</p>`; return; }
-      el.innerHTML = data.map(a => `
-        <div class="border p-3 rounded-lg flex justify-between items-center text-xs">
-          <div>
-            <span class="font-bold text-slate-800">${a.name}</span>
+      renderSplitAdminList({
+        container: el,
+        rows: data || [],
+        emptyText: '暫無作者資料',
+        emptyVisibleText: '目前沒有顯示中的作者',
+        emptyHiddenText: '目前沒有已隱藏的作者',
+        renderRow: a => `
+        <div class="border p-3 rounded-lg flex flex-wrap justify-between items-center gap-2 text-xs ${a.is_hidden ? 'bg-slate-50 border-slate-200 opacity-85' : ''}">
+          <div class="min-w-0">
+            <span class="font-bold text-slate-800">${a.name}</span>${a.is_hidden ? '<span class="ml-2 bg-slate-200 text-slate-600 px-2 py-0.5 rounded font-semibold">🙈 已隱藏</span>' : ''}
             <p class="text-slate-500 mt-0.5 line-clamp-1">${a.bio || '無簡介'}</p>
           </div>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button type="button" onclick="toggleAuthorHidden(${a.id}, ${!a.is_hidden})" class="${a.is_hidden ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'} px-2.5 py-1 rounded">${a.is_hidden ? '重新顯示' : '隱藏'}</button>
             <button onclick="editAuthor(window._objGet(${window._objReg(a)}))" class="bg-amber-800 text-white px-2.5 py-1 rounded">編輯</button>
             <button onclick="deleteAuthor(${a.id})" class="bg-red-100 text-red-600 px-2.5 py-1 rounded">刪除</button>
           </div>
         </div>
-      `).join('');
+      `
+      });
+    }
+
+    async function toggleAuthorHidden(id, hide) {
+      const { error } = await _supabase.from('authors').update({ is_hidden: !!hide }).eq('id', id);
+      if (error) { alert(`更新作者顯示狀態失敗：${error.message || error}`); return; }
+      fetchAuthors();
     }
 
     async function saveAuthor(e) {
@@ -3566,6 +3616,7 @@ longitude: longitude,
           website_url: document.getElementById('au-web').value,
           instagram_url: document.getElementById('au-ig').value,
           facebook_url: document.getElementById('au-fb').value,
+          is_hidden: !!document.getElementById('au-hidden').checked,
           books: await collectAuthorBooks()
         };
         Object.assign(payload, extraFields('au'));
@@ -3592,6 +3643,7 @@ longitude: longitude,
       document.getElementById('au-web').value = a.website_url || '';
       document.getElementById('au-ig').value = a.instagram_url || '';
       document.getElementById('au-fb').value = a.facebook_url || '';
+      document.getElementById('au-hidden').checked = !!a.is_hidden;
       document.getElementById('au-books-list').innerHTML = '';
       (Array.isArray(a.books) ? a.books : []).forEach(addAuthorBookRow);
       document.getElementById('author-form-title').innerText = "編輯本地作者";
@@ -3600,6 +3652,7 @@ longitude: longitude,
     function resetAuthorForm() { fillExtra('au', {});
       document.getElementById('author-form').reset();
       document.getElementById('au-id').value = '';
+      document.getElementById('au-hidden').checked = false;
       document.getElementById('au-books-list').innerHTML = '';
       document.getElementById('author-form-title').innerText = "新增本地作者";
     }
@@ -3614,19 +3667,32 @@ longitude: longitude,
     async function fetchPublishers() {
       const { data } = await _supabase.from('publishers').select('*').order('sort_order', { ascending: true, nullsFirst: false }).order('id', { ascending: false });
       const el = document.getElementById('admin-publisher-list');
-      if (!data || data.length === 0) { el.innerHTML = `<p class="text-slate-400 italic">暫無出版社資料</p>`; return; }
-      el.innerHTML = data.map(p => `
-        <div class="border p-3 rounded-lg flex justify-between items-center text-xs">
-          <div>
-            <span class="font-bold text-slate-800">${p.name}</span>${p.status === 'closed' ? `<span class="ml-2 bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-semibold">🕯️ 已結業${p.closed_year ? `（${p.closed_year} 年）` : ''}</span>` : ''}${p.sort_order != null ? `<span class="ml-2 text-slate-400">排序 ${p.sort_order}</span>` : ''}
+      renderSplitAdminList({
+        container: el,
+        rows: data || [],
+        emptyText: '暫無出版社資料',
+        emptyVisibleText: '目前沒有顯示中的出版社',
+        emptyHiddenText: '目前沒有已隱藏的出版社',
+        renderRow: p => `
+        <div class="border p-3 rounded-lg flex flex-wrap justify-between items-center gap-2 text-xs ${p.is_hidden ? 'bg-slate-50 border-slate-200 opacity-85' : ''}">
+          <div class="min-w-0">
+            <span class="font-bold text-slate-800">${p.name}</span>${p.is_hidden ? '<span class="ml-2 bg-slate-200 text-slate-600 px-2 py-0.5 rounded font-semibold">🙈 已隱藏</span>' : ''}${p.status === 'closed' ? `<span class="ml-2 bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-semibold">🕯️ 已結業${p.closed_year ? `（${p.closed_year} 年）` : ''}</span>` : ''}${p.sort_order != null ? `<span class="ml-2 text-slate-400">排序 ${p.sort_order}</span>` : ''}
             <p class="text-slate-500 mt-0.5 line-clamp-1">${p.description || '無簡介'}</p>
           </div>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button type="button" onclick="togglePublisherHidden(${p.id}, ${!p.is_hidden})" class="${p.is_hidden ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'} px-2.5 py-1 rounded">${p.is_hidden ? '重新顯示' : '隱藏'}</button>
             <button onclick="editPublisher(window._objGet(${window._objReg(p)}))" class="bg-amber-800 text-white px-2.5 py-1 rounded">編輯</button>
             <button onclick="deletePublisher(${p.id})" class="bg-red-100 text-red-600 px-2.5 py-1 rounded">刪除</button>
           </div>
         </div>
-      `).join('');
+      `
+      });
+    }
+
+    async function togglePublisherHidden(id, hide) {
+      const { error } = await _supabase.from('publishers').update({ is_hidden: !!hide }).eq('id', id);
+      if (error) { alert(`更新出版社顯示狀態失敗：${error.message || error}`); return; }
+      fetchPublishers();
     }
 
     async function savePublisher(e) {
@@ -3648,13 +3714,16 @@ longitude: longitude,
         description: document.getElementById('pub-desc').value,
         website_url: document.getElementById('pub-web').value,
         instagram_url: document.getElementById('pub-ig').value,
-        facebook_url: document.getElementById('pub-fb').value
+        facebook_url: document.getElementById('pub-fb').value,
+        is_hidden: !!document.getElementById('pub-hidden').checked
       };
       Object.assign(payload, extraFields('pub'));
       if (imageUrl) payload.image_url = imageUrl;
 
-      if (id) await _supabase.from('publishers').update(payload).eq('id', id);
-      else await _supabase.from('publishers').insert([payload]);
+      const { error } = id
+        ? await _supabase.from('publishers').update(payload).eq('id', id)
+        : await _supabase.from('publishers').insert([payload]);
+      if (error) { alert(`儲存出版社失敗：${error.message || error}`); return; }
 
       resetPublisherForm();
       fetchPublishers();
@@ -3669,12 +3738,14 @@ longitude: longitude,
       document.getElementById('pub-web').value = p.website_url || '';
       document.getElementById('pub-ig').value = p.instagram_url || '';
       document.getElementById('pub-fb').value = p.facebook_url || '';
+      document.getElementById('pub-hidden').checked = !!p.is_hidden;
       document.getElementById('publisher-form-title').innerText = "編輯本地出版社";
     }
 
     function resetPublisherForm() { fillExtra('pub', {});
       document.getElementById('publisher-form').reset();
       document.getElementById('pub-id').value = '';
+      document.getElementById('pub-hidden').checked = false;
       document.getElementById('publisher-form-title').innerText = "新增本地出版社";
     }
 
@@ -3696,13 +3767,19 @@ longitude: longitude,
     }
     function filterAdminProducts() {
       const q = (document.getElementById('ap-search')?.value || '').trim().toLowerCase();
-      let shown = 0;
-      document.querySelectorAll('#admin-product-list > [data-search]').forEach(el => {
+      let shownVisible = 0, shownHidden = 0;
+      document.querySelectorAll('#admin-product-list [data-search]').forEach(el => {
         const ok = (!q || el.dataset.search.includes(q)) && (window._apType === 'ALL' || el.dataset.type === window._apType);
         el.style.display = ok ? '' : 'none';
-        if (ok) shown++;
+        if (ok) {
+          if (el.dataset.hidden === '1') shownHidden++;
+          else shownVisible++;
+        }
       });
-      const c = document.getElementById('ap-count'); if (c) c.innerText = `顯示 ${shown} 件`;
+      const vc = document.getElementById('ap-visible-count'); if (vc) vc.textContent = String(shownVisible);
+      const hc = document.getElementById('ap-hidden-count'); if (hc) hc.textContent = String(shownHidden);
+      const c = document.getElementById('ap-count');
+      if (c) c.innerText = `顯示中 ${shownVisible} 件｜已隱藏 ${shownHidden} 件`;
     }
     function filterStatsProducts() {
       const q = (document.getElementById('st-search')?.value || '').trim().toLowerCase();
@@ -3725,12 +3802,19 @@ longitude: longitude,
     async function fetchProducts() {
       const { data } = await _supabase.from('shop_products').select('*').order('sort_order', { ascending: true, nullsFirst: false }).order('id', { ascending: false });
       const el = document.getElementById('admin-product-list');
-      if (!data || data.length === 0) { el.innerHTML = `<p class="text-slate-400 italic">暫無商品</p>`; return; }
-      el.innerHTML = data.map(p => `
-        <div data-type="${p.product_type === '文創周邊' ? '文創周邊' : '書籍'}" data-search="${[p.name, p.author, p.creator, p.publisher, p.isbn].filter(Boolean).join(' ').toLowerCase().replace(/"/g, '')}" class="border p-3 rounded-lg flex justify-between items-center text-xs">
-          <div>
+      renderSplitAdminList({
+        container: el,
+        rows: data || [],
+        emptyText: '暫無商品',
+        emptyVisibleText: '目前沒有顯示中的商品',
+        emptyHiddenText: '目前沒有已隱藏的商品',
+        countPrefix: 'ap',
+        renderRow: p => `
+        <div data-type="${p.product_type === '文創周邊' ? '文創周邊' : '書籍'}" data-hidden="${p.is_hidden ? '1' : '0'}" data-search="${[p.name, p.author, p.creator, p.publisher, p.isbn].filter(Boolean).join(' ').toLowerCase().replace(/"/g, '')}" class="border p-3 rounded-lg flex flex-wrap justify-between items-center gap-2 text-xs ${p.is_hidden ? 'bg-slate-50 border-slate-200 opacity-85' : ''}">
+          <div class="min-w-0">
             ${p.product_type === '文創周邊' ? '<span class="mr-1 px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">🎨 文創</span>' : '<span class="mr-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">📚 書籍</span>'}
             <span class="font-bold text-slate-800">${p.name}</span>
+            ${p.is_hidden ? '<span class="ml-1.5 bg-slate-200 text-slate-600 px-2 py-0.5 rounded font-semibold">🙈 已隱藏</span>' : ''}
             <span class="ml-2 text-amber-900 font-bold">HK$ ${p.price}</span>
             ${p.product_type === '文創周邊'
               ? `<p class="text-slate-500 mt-0.5">創作者：${p.creator || p.author || '未提供'}${p.publish_region ? ' | 地區：' + p.publish_region : ''}</p>`
@@ -3743,13 +3827,21 @@ longitude: longitude,
               return `<p class="mt-0.5 ${remain === 0 ? 'text-red-600 font-bold' : (remain <= 2 ? 'text-amber-600 font-bold' : 'text-emerald-700 font-semibold')}">餘數：${remain} ${unit}${remain === 0 ? '（已售罄）' : ''} <span class="text-slate-400 font-normal">（${detail}）</span></p>`;
             })()}
           </div>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button type="button" onclick="toggleProductHidden(${p.id}, ${!p.is_hidden})" class="${p.is_hidden ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'} px-2.5 py-1 rounded">${p.is_hidden ? '重新顯示' : '隱藏'}</button>
             <button onclick="editProduct(window._objGet(${window._objReg(p)}))" class="bg-amber-800 text-white px-2.5 py-1 rounded">編輯</button>
             <button onclick="deleteProduct(${p.id})" class="bg-red-100 text-red-600 px-2.5 py-1 rounded">刪除</button>
           </div>
         </div>
-      `).join('');
+      `
+      });
       filterAdminProducts();
+    }
+
+    async function toggleProductHidden(id, hide) {
+      const { error } = await _supabase.from('shop_products').update({ is_hidden: !!hide }).eq('id', id);
+      if (error) { alert(`更新商品顯示狀態失敗：${error.message || error}`); return; }
+      fetchProducts();
     }
 
     // --- ISBN 掃描 + 自動填資料 ---
@@ -4155,7 +4247,8 @@ longitude: longitude,
         creator: document.getElementById('p-creator').value.trim() || null,
         creator_ig: document.getElementById('p-creator-ig').value.trim() || null,
         creator_fb: document.getElementById('p-creator-fb').value.trim() || null,
-        creator_website: document.getElementById('p-creator-web').value.trim() || null
+        creator_website: document.getElementById('p-creator-web').value.trim() || null,
+        is_hidden: !!document.getElementById('p-hidden').checked
       };
       Object.assign(payload, extraFields('p'));
       if (payload.product_type === '文創周邊') { Object.assign(payload, { author: null, translator: null, publisher: null, isbn: null, weight: null, is_second_hand: false, is_out_of_print: false, original_price: null, book_condition: null }); payload.price = Number(document.getElementById('p-price').value); }
@@ -4213,6 +4306,7 @@ longitude: longitude,
       document.getElementById('p-creator-ig').value = p.creator_ig || '';
       document.getElementById('p-creator-fb').value = p.creator_fb || '';
       document.getElementById('p-creator-web').value = p.creator_website || '';
+      document.getElementById('p-hidden').checked = !!p.is_hidden;
       setProductType(p.product_type === '文創周邊' || (p.category || '').includes('文創') ? '文創周邊' : '書籍', p.category || '');
       document.getElementById('product-form-title').innerText = "✏️ 正在編輯：" + (p.name || '');
       document.getElementById('product-form-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -4264,6 +4358,7 @@ longitude: longitude,
       setExtraUrls([]);
       document.getElementById('p-region-other').classList.add('hidden');
       document.getElementById('p-id').value = '';
+      document.getElementById('p-hidden').checked = false;
       document.getElementById('product-form-title').innerText = "新增網店書籍 / 商品";
     }
 

@@ -2097,11 +2097,11 @@
 
     // --- 作者 & 出版社 ---
     async function fetchAuthorsAndPublishers() {
-      const { data: authors } = await _supabase.from('authors').select('*').order('sort_order', { ascending: true, nullsFirst: false }).order('id', { ascending: false });
-      const { data: publishers } = await _supabase.from('publishers').select('*').order('sort_order', { ascending: true, nullsFirst: false }).order('id', { ascending: false });
+      const { data: authors } = await _supabase.from('authors').select('*').eq('is_hidden', false).order('sort_order', { ascending: true, nullsFirst: false }).order('id', { ascending: false });
+      const { data: publishers } = await _supabase.from('publishers').select('*').eq('is_hidden', false).order('sort_order', { ascending: true, nullsFirst: false }).order('id', { ascending: false });
       
-      allAuthors = authors || [];
-      allPublishers = publishers || [];
+      allAuthors = (authors || []).filter(a => !a.is_hidden);
+      allPublishers = (publishers || []).filter(p => !p.is_hidden);
 
       renderAuthors(allAuthors);
       renderPublishers(allPublishers);
@@ -2254,8 +2254,8 @@
 
     // --- 網店商品 ---
     async function fetchProducts() {
-      const { data } = await _supabase.from('shop_products').select('*').order('sort_order', { ascending: true, nullsFirst: false }).order('id', { ascending: false });
-      allProducts = data || [];
+      const { data } = await _supabase.from('shop_products').select('*').eq('is_hidden', false).order('sort_order', { ascending: true, nullsFirst: false }).order('id', { ascending: false });
+      allProducts = (data || []).filter(p => !p.is_hidden);
       renderProducts(allProducts);
       openBookFromHash();
     }
